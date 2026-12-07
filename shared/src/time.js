@@ -1,0 +1,91 @@
+import {
+  CANCELLATION_CUTOFF_HOURS,
+  CHATTOGRAM_UTC_OFFSET_HOURS,
+  DAYS_TO_SHOW,
+} from './constants.js'
+
+const HOUR_MS = 60 * 60 * 1000
+const OFFSET_MS = CHATTOGRAM_UTC_OFFSET_HOURS * HOUR_MS
+
+// A Date whose UTC fields read as the Chattogram wall clock at `instant`.
+// Only ever read it with getUTC* methods.
+function chattogramWallClock(instant) {
+  return new Date(instant.getTime() + OFFSET_MS)
+}
+
+function toDateString(wallClock) {
+  return wallClock.toISOString().slice(0, 10)
+}
+
+// Today's date in Chattogram, as YYYY-MM-DD
+export function getChattogramToday(now = new Date()) {
+  return toDateString(chattogramWallClock(now))
+}
+
+// The instant a given hour begins on a Chattogram date (hour 24 is the next midnight)
+export function getChattogramInstant(dateString, hour) {
+  const [year, month, day] = dateString.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day, hour) - OFFSET_MS)
+}
+
+export function getBookingStart({ date, startHour }) {
+  return getChattogramInstant(date, startHour)
+}
+
+export function getBookingEnd({ date, startHour, hours }) {
+  return getChattogramInstant(date, startHour + hours)
+}
+
+export function getCancellationCutoff(booking) {
+  return new Date(getBookingStart(booking).getTime() - CANCELLATION_CUTOFF_HOURS * HOUR_MS)
+}
+
+// A Player can cancel only strictly before the Cancellation cutoff
+export function canPlayerCancel(booking, now = new Date()) {
+  return now < getCancellationCutoff(booking)
+}
+
+export function hasBookingEnded(booking, now = new Date()) {
+  return getBookingEnd(booking) <= now
+}
+
+// A Slot is past once its hour has ended; the Slot in progress can still be booked
+export function isPastSlot(dateString, hour, now = new Date()) {
+  return getChattogramInstant(dateString, hour + 1) <= now
+}
+
+// Adds whole days to a YYYY-MM-DD date
+export function addDays(dateString, days) {
+  const [year, month, day] = dateString.split('-').map(Number)
+  return toDateString(new Date(Date.UTC(year, month - 1, day + days)))
+}
+
+// True only for a real calendar date written as YYYY-MM-DD
+export function isDateString(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  return addDays(value, 0) === value
+}
+
+// The bookable dates: today in Chattogram and the days after it
+export function getNext7Days(now = new Date()) {
+  const today = getChattogramToday(now)
+  return Array.from({ length: DAYS_TO_SHOW }, (_, index) => {
+    const value = addDays(today, index)
+    const date = new Date(`${value}T00:00:00Z`)
+    return {
+      value,
+      weekday:
+        index === 0
+          ? 'Today'
+          : date.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }),
+      day: date.getUTCDate(),
+      month: date.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }),
+    }
+  })
+}
+
+export function isWithinBookingWindow(dateString, now = new Date()) {
+  if (!isDateString(dateString)) return false
+  const today = getChattogramToday(now)
+  return dateString >= today && dateString <= addDays(today, DAYS_TO_SHOW - 1)
+}
