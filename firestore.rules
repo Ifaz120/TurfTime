@@ -1,14 +1,30 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /bookings/{bookingId} {
-      // Any signed-in user can read bookings, so the app can show taken slots.
-      allow read: if request.auth != null;
 
-      // You can only create a confirmed booking under your own user id.
+    // Id of the slot document for one hour of one turf on one date
+    function slotPath(turfId, date, hour) {
+      return /databases/$(database)/documents/slots/$(turfId + '_' + date + '_' + string(hour));
+    }
+
+    match /bookings/{bookingId} {
+      // You can only read your own bookings. Taken hours are read from /slots.
+      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+
+      // You can only create a confirmed booking under your own user id, and the
+      // slot documents for every hour must be created in the same write.
       allow create: if request.auth != null
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'confirmed';
+        && request.resource.data.status == 'confirmed'
+        && request.resource.data.hours in [1, 2, 3]
+        && request.resource.data.startHour is int
+        && request.resource.data.startHour >= 6
+        && request.resource.data.startHour + request.resource.data.hours <= 24
+        && existsAfter(slotPath(request.resource.data.turfId, request.resource.data.date, request.resource.data.startHour))
+        && (request.resource.data.hours < 2
+            || existsAfter(slotPath(request.resource.data.turfId, request.resource.data.date, request.resource.data.startHour + 1)))
+        && (request.resource.data.hours < 3
+            || existsAfter(slotPath(request.resource.data.turfId, request.resource.data.date, request.resource.data.startHour + 2)));
 
       // You can only cancel your own booking, and only the status may change.
       allow update: if request.auth != null
@@ -18,6 +34,37 @@ service cloud.firestore {
 
       // Nobody can delete: cancelled bookings stay as history.
       allow delete: if false;
+    }
+
+    // One document per booked hour. Its fixed id is what stops double booking:
+    // a second create for the same hour fails because the document already exists.
+    match /slots/{slotId} {
+      // Signed-in users can read slots to see which hours are taken.
+      // They hold no names or phone numbers.
+      allow read: if request.auth != null;
+
+      // A slot can only be created together with a confirmed booking of yours
+      // that covers exactly this hour.
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['turfId', 'date', 'hour', 'bookingId', 'userId'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.hour is int
+        && slotId == request.resource.data.turfId + '_' + request.resource.data.date + '_' + string(request.resource.data.hour)
+        && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.userId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.status == 'confirmed'
+        && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.turfId == request.resource.data.turfId
+        && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.date == request.resource.data.date
+        && request.resource.data.hour >= getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.startHour
+        && request.resource.data.hour < getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.startHour
+            + getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.hours;
+
+      allow update: if false;
+
+      // Only the owner can free a slot, and only when the booking is cancelled
+      // in the same write.
+      allow delete: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/bookings/$(resource.data.bookingId)).data.status == 'cancelled';
     }
   }
 }

@@ -1,4 +1,4 @@
-import { addDoc, collection, getDocsFromServer, onSnapshot, query, serverTimestamp, where } from 'firebase/firestore'
+import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import { Loader2, MapPin } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -22,24 +22,20 @@ import { getTurfById } from '@/data/turfs'
 import { db } from '@/firebase/config'
 import {
   calculatePrice,
-  getBookedHours,
   getNext7Days,
   getRangeProblem,
   isPastSlot,
   SLOT_HOURS,
 } from '@/lib/bookingUtils'
+import { createBooking, SlotTakenError } from '@/lib/bookingService'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { useNow } from '@/lib/useNow'
 import { cn } from '@/lib/utils'
 import { validateBooking } from '@/lib/validation'
 
-function confirmedBookingsQuery(turfId, date) {
-  return query(
-    collection(db, 'bookings'),
-    where('turfId', '==', turfId),
-    where('date', '==', date),
-    where('status', '==', 'confirmed'),
-  )
+// One document per booked hour, so this never exposes anyone's personal details
+function bookedSlotsQuery(turfId, date) {
+  return query(collection(db, 'slots'), where('turfId', '==', turfId), where('date', '==', date))
 }
 
 export default function BookTurf() {
@@ -80,10 +76,10 @@ function BookingScreen({ turf }) {
   // Live availability: runs again whenever a booking changes
   useEffect(() => {
     const unsubscribe = onSnapshot(
-      confirmedBookingsQuery(turf.id, selectedDate),
+      bookedSlotsQuery(turf.id, selectedDate),
       (snapshot) => {
-        const bookings = snapshot.docs.map((doc) => doc.data())
-        setAvailability({ date: selectedDate, bookedHours: getBookedHours(bookings), failed: false })
+        const bookedHours = snapshot.docs.map((doc) => doc.data().hour)
+        setAvailability({ date: selectedDate, bookedHours, failed: false })
       },
       (error) => {
         console.error('Could not load availability:', error)
@@ -142,15 +138,6 @@ function BookingScreen({ turf }) {
 
     setSubmitting(true)
     try {
-      // Check the server again to avoid double booking
-      const snapshot = await getDocsFromServer(confirmedBookingsQuery(turf.id, selectedDate))
-      const takenHours = getBookedHours(snapshot.docs.map((doc) => doc.data()))
-      const problem = getRangeProblem({ date: selectedDate, startHour, hours, bookedHours: takenHours })
-      if (problem) {
-        toast.error(problem)
-        return
-      }
-
       const booking = {
         turfId: turf.id,
         turfName: turf.name,
@@ -167,17 +154,20 @@ function BookingScreen({ turf }) {
         userEmail: user.email,
         status: 'confirmed',
       }
-      const docRef = await addDoc(collection(db, 'bookings'), {
-        ...booking,
-        createdAt: serverTimestamp(),
-      })
+      // The transaction fails if someone else took any of these hours first
+      const bookingId = await createBooking(booking)
 
-      setConfirmedBooking({ id: docRef.id, ...booking })
+      setConfirmedBooking({ id: bookingId, ...booking })
       setStartHour(null)
       toast.success('Booking confirmed')
     } catch (error) {
-      console.error('Booking failed:', error)
-      toast.error('Your booking was not saved. Please try again.')
+      if (error instanceof SlotTakenError) {
+        toast.error('Someone just booked that time. Please pick another slot.')
+        setStartHour(null)
+      } else {
+        console.error('Booking failed:', error)
+        toast.error('Your booking was not saved. Please try again.')
+      }
     } finally {
       setSubmitting(false)
     }
