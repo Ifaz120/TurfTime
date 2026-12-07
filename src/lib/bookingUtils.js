@@ -72,12 +72,6 @@ export function formatTaka(amount) {
   return `৳${amount.toLocaleString('en-IN')}`
 }
 
-export function getBookedHours(bookings) {
-  return bookings.flatMap((booking) =>
-    Array.from({ length: booking.hours }, (_, index) => booking.startHour + index),
-  )
-}
-
 // Returns '' if the range can be booked, otherwise the reason
 export function getRangeProblem({ date, startHour, hours, bookedHours, now = new Date() }) {
   if (startHour + hours > CLOSING_HOUR) {

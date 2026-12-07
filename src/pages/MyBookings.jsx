@@ -1,4 +1,4 @@
-import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore'
+import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import { CalendarX, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -20,6 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/context/AuthContext'
 import { db } from '@/firebase/config'
 import { formatDate, formatTimeRange, hasBookingEnded } from '@/lib/bookingUtils'
+import { cancelBooking } from '@/lib/bookingService'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { useNow } from '@/lib/useNow'
 
@@ -57,8 +58,8 @@ export default function MyBookings() {
   async function handleCancel() {
     setCancelling(true)
     try {
-      // Cancelled bookings are kept; changing the status frees the slot
-      await updateDoc(doc(db, 'bookings', bookingToCancel.id), { status: 'cancelled' })
+      // Cancelled bookings are kept as history; the hour slots are freed
+      await cancelBooking(bookingToCancel)
       toast.success('Booking cancelled')
       setBookingToCancel(null)
     } catch (error) {
