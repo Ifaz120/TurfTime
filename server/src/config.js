@@ -15,14 +15,25 @@ export function readConfig(env = process.env) {
   }
   return {
     mongodbUri: env.MONGODB_URI,
+    firebaseProjectId: env.FIREBASE_PROJECT_ID, // only the API needs it, not the seed script
     port: Number(env.PORT) || 4000,
     corsOrigins: (env.CLIENT_ORIGIN ?? 'http://localhost:5173')
       .split(',')
-      .map((origin) => origin.trim())
+      // Browsers send an origin with no trailing slash, so a pasted "https://x.vercel.app/" must lose it
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
       .filter(Boolean),
   }
 }
 
 export async function connectDatabase(uri) {
   return mongoose.createConnection(uri).asPromise()
+}
+
+export function requireFirebaseProjectId(config) {
+  if (!config.firebaseProjectId) {
+    throw new Error(
+      'FIREBASE_PROJECT_ID is not set. Use the same value as VITE_FIREBASE_PROJECT_ID in client/.env.',
+    )
+  }
+  return config.firebaseProjectId
 }

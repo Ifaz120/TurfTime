@@ -37,14 +37,8 @@ export default function App() {
         <Route element={<Layout theme={theme} onToggleTheme={toggleTheme} />}>
           <Route path="/" element={<Home />} />
           <Route path="/turfs" element={<Turfs />} />
-          <Route
-            path="/book/:turfId"
-            element={
-              <ProtectedRoute>
-                <BookTurf />
-              </ProtectedRoute>
-            }
-          />
+          {/* Public: anyone can see the slot grid; booking needs sign-in */}
+          <Route path="/book/:turfId" element={<BookTurf />} />
           <Route
             path="/my-bookings"
             element={

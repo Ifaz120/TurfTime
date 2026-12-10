@@ -1,4 +1,3 @@
-import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import { CalendarX, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -18,9 +17,9 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/context/AuthContext'
-import { db } from '@/firebase/config'
 import { formatDate, formatTimeRange, hasBookingEnded } from '@turftime/shared'
-import { cancelBooking } from '@/lib/bookingService'
+import { apiFetch } from '@/lib/api'
+import { useSignInAgain } from '@/lib/useSignInAgain'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { useNow } from '@/lib/useNow'
 
@@ -30,43 +29,71 @@ function byDateAndTime(a, b) {
 
 export default function MyBookings() {
   useDocumentTitle('My Bookings')
-  const { user } = useAuth()
+  const { getIdToken } = useAuth()
+  const signInAgain = useSignInAgain()
   const now = useNow()
 
   const [bookings, setBookings] = useState(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [refreshCount, setRefreshCount] = useState(0)
   const [bookingToCancel, setBookingToCancel] = useState(null)
   const [cancelling, setCancelling] = useState(false)
 
+  const refresh = () => setRefreshCount((count) => count + 1)
+
+  // Loaded when the page opens, after a cancel, and when the window regains focus
   useEffect(() => {
-    const myBookings = query(collection(db, 'bookings'), where('userId', '==', user.uid))
-    const unsubscribe = onSnapshot(
-      myBookings,
-      (snapshot) => {
-        setBookings(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })))
-        setLoadFailed(false)
-      },
-      (error) => {
-        console.error('Could not load bookings:', error)
-        setLoadFailed(true)
-        toast.error('Could not load your bookings.')
-      },
-    )
-    return unsubscribe
-  }, [user.uid])
+    let ignore = false
+    getIdToken()
+      .then((token) => apiFetch('/api/bookings/mine', { token }))
+      .then(
+        (data) => {
+          if (ignore) return
+          setBookings(data.bookings)
+          setLoadFailed(false)
+        },
+        (error) => {
+          if (ignore) return
+          if (error.status === 401) {
+            toast.error(error.message)
+            signInAgain()
+            return
+          }
+          console.error('Could not load bookings:', error)
+          setLoadFailed(true)
+          toast.error(error.message)
+        },
+      )
+    return () => {
+      ignore = true
+    }
+  }, [getIdToken, signInAgain, refreshCount])
+
+  useEffect(() => {
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
 
   async function handleCancel() {
     setCancelling(true)
     try {
-      // Cancelled bookings are kept as history; the hour slots are freed
-      await cancelBooking(bookingToCancel)
+      // Cancelled bookings are kept as history; the server frees their Slots
+      await apiFetch(`/api/bookings/${bookingToCancel.id}/cancel`, {
+        method: 'POST',
+        token: await getIdToken(),
+      })
       toast.success('Booking cancelled')
-      setBookingToCancel(null)
     } catch (error) {
-      console.error('Cancel failed:', error)
-      toast.error('Could not cancel the booking. Please try again.')
+      if (error.status === 401) {
+        await signInAgain()
+        return
+      }
+      // A 403 means the cutoff passed while the dialog was open: the server has the last word
+      toast.error(error.message)
     } finally {
       setCancelling(false)
+      setBookingToCancel(null)
+      refresh()
     }
   }
 
@@ -143,6 +170,7 @@ export default function MyBookings() {
                   <BookingCard
                     key={booking.id}
                     booking={booking}
+                    now={now}
                     onCancel={tab.canCancel ? setBookingToCancel : undefined}
                   />
                 ))}
@@ -155,7 +183,7 @@ export default function MyBookings() {
   }
 
   return (
-    <PageWrapper title="My Bookings" subtitle="Your upcoming, past and cancelled slots.">
+    <PageWrapper title="My Bookings" subtitle="Your upcoming, past and cancelled bookings.">
       {renderContent()}
 
       <Dialog

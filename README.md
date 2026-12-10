@@ -1,18 +1,23 @@
 # TurfTime
 
 A football and cricket turf slot booking app for Chattogram, Bangladesh. Built as a university
-class assignment with React and Firebase.
+class assignment with React, Express, MongoDB and Firebase Authentication.
 
 ## Features
 
 - Sign up and log in with email/password or Google
 - Three turfs, with a filter by sport
+- Anyone can see a turf's slot grid; booking needs an account
 - Booking for today and the following 6 days, in hourly slots from 6 AM to midnight
-- Live slot grid: a slot turns red as soon as someone else books it
-- 1 to 3 hour bookings with checks for booked hours, past hours and midnight
-- Day and peak pricing with a live price breakdown
-- Booking confirmation pop-up, and a re-check on the server before saving
-- My Bookings: Upcoming, Past and Cancelled tabs, with cancelling
+- Live slot grid: a slot turns Booked within a second when someone else books it, and Open again
+  when they cancel
+- 1 to 3 hour bookings, checked on the server: no booked hours, past hours or running past midnight
+- Day and peak pricing, worked out by the server, with a live price breakdown
+- Two people can never book the same hour, even at the same instant
+- My Bookings: Upcoming, Past and Cancelled tabs
+- Cancellation up to 6 hours before a booking starts, enforced by the server; each booking shows
+  until when it can be cancelled
+- Every time is Chattogram time (UTC+6), whatever timezone your device is in
 - Rules & FAQ page, 404 page, light and dark mode, toasts, mobile-friendly layout
 
 ## Tech stack
@@ -20,16 +25,22 @@ class assignment with React and Firebase.
 An npm workspaces monorepo:
 
 - `client`: React 19 (JavaScript), Vite, Tailwind CSS 4, shadcn/ui, React Router, Firebase 12
-  (Authentication, and Firestore for Bookings until they move to the API), Sonner, Lucide icons.
-- `server`: Express 5 and Mongoose on MongoDB Atlas. Serves the Turfs today; Bookings move here
-  next (see `docs/adr/0003-express-and-mongodb-backend.md`).
-- `shared`: the domain rules both sides use: Chattogram-time helpers, pricing, booking-range checks
-  and booking-detail validation. Every date and hour is Chattogram time (UTC+6), whatever the
-  browser's or host's timezone (`docs/adr/0001-all-times-are-chattogram-time.md`).
+  (Authentication only), Sonner, Lucide icons.
+- `server`: Express 5 and Mongoose on MongoDB Atlas. It owns all the data and enforces the rules;
+  it checks Firebase sign-in tokens with the Firebase Admin SDK
+  (`docs/adr/0003-express-and-mongodb-backend.md`).
+- `shared`: the domain rules both sides use: Chattogram-time helpers, the cancellation cutoff,
+  pricing, booking-range checks, booking-detail validation and formatting
+  (`docs/adr/0001-all-times-are-chattogram-time.md`).
 
 You need **Node.js 22.12 or newer**.
 
-## Firebase setup (do this once)
+The words used in the code and this README (Turf, Slot, Open, Booking, Cancellation cutoff and so
+on) are defined in `GLOSSARY.md`. Past design decisions are in `docs/adr/`.
+
+## Setting up from scratch
+
+### 1. Firebase Authentication
 
 1. Go to <https://console.firebase.google.com> and sign in with a Google account.
 2. Click **Create a project**, name it (for example `turftime`) and finish the steps.
@@ -47,51 +58,113 @@ You need **Node.js 22.12 or newer**.
    | `VITE_FIREBASE_MESSAGING_SENDER_ID` | `messagingSenderId` |
    | `VITE_FIREBASE_APP_ID` | `appId` |
 
-   Write the values without quotes or commas.
+   Write the values without quotes or commas. Leave `VITE_API_URL` empty for local development.
 5. **Turn on sign-in:** open **Authentication** → **Get started** → **Sign-in method**.
    Enable **Email/Password**. Then enable **Google**, choose a support email and save.
-6. **Create the database:** open **Firestore Database** → **Create database**, pick a location near
-   you (for example `asia-south1`) and start in **production mode**.
-7. **Add the security rules:** open the **Rules** tab, replace everything with the contents of
-   `firestore.rules`, and click **Publish**.
 
-No indexes need to be created: all queries use only `==` filters.
+Firestore is not used: there is no database to create in Firebase.
 
-## MongoDB Atlas setup (do this once)
+### 2. MongoDB Atlas
 
 1. Create a free account at <https://www.mongodb.com/atlas> and create a free **M0** cluster.
    Atlas is required: a plain local `mongod` has no replica set, so transactions don't work
    (`docs/adr/0004-slot-documents-with-unique-index.md`).
-2. Under **Database Access** add a database user, and under **Network Access** allow your IP.
+2. Under **Database Access** add a database user. Under **Network Access** add
+   `0.0.0.0/0` (allow access from anywhere), which the free Render tier needs anyway, and wait
+   until it shows Active.
 3. Click **Connect** → **Drivers** and copy the connection string.
-4. Run `cp server/.env.example server/.env` and paste it into `MONGODB_URI`, with your password and
-   the database name `turftime` before the `?`.
+4. Run `cp server/.env.example server/.env` and fill it in:
+   - `MONGODB_URI`: the connection string, with your password, and the database name `turftime`
+     right after `mongodb.net/` (before any `?`). Without it the data goes into a database called
+     `test`.
+   - `FIREBASE_PROJECT_ID`: the same value as `VITE_FIREBASE_PROJECT_ID` in `client/.env`. It's
+     not a secret: the server only uses it to check sign-in tokens.
 
-## How to run
+If `npm run seed` can't connect once the Network Access entry is Active, your network may block
+port 27017 (common on university Wi-Fi). Try a phone hotspot.
+
+### 3. Run it locally
 
 ```bash
 npm install
-cp client/.env.example client/.env   # then fill in your Firebase values
-cp server/.env.example server/.env   # then fill in your MongoDB connection string
-npm run seed                         # creates the three starter Turfs; safe to run again
-npm run dev                          # starts the API (port 4000) and the client (usually http://localhost:5173)
+npm run seed   # creates the three starter Turfs; safe to run again
+npm run dev    # starts the API (port 4000) and the client (usually http://localhost:5173)
 ```
 
-Without a filled-in `client/.env` the page stays blank and the console shows
-`auth/invalid-api-key`. If the Turf lists show "Turfs could not be loaded", check that the server
-is running (it stops at startup if `server/.env` is missing). In development `VITE_API_URL` can stay
-empty: Vite forwards `/api` to the server on port 4000.
+In development `VITE_API_URL` stays empty: Vite forwards `/api` to the server on port 4000.
+The server builds its database indexes before it accepts requests, including the unique index
+that stops double booking, and stops if it can't.
 
-Other commands, from the repo root: `npm test` (shared module and API tests; the API tests start a
-throwaway MongoDB, downloading it on the first run), `npm run lint`, `npm run build`.
+If something's wrong:
 
-**Deploying the client on Vercel:** set the project's Root Directory to `client` and add the
-`VITE_*` variables, with `VITE_API_URL` pointing at the deployed API.
+- A blank page and `auth/invalid-api-key` in the console: `client/.env` isn't filled in.
+- "Turfs could not be loaded": the server isn't running. It stops at startup, with a message, if
+  `server/.env` is missing a value.
 
-**Trying it on a phone:** run `npm run dev -w client -- --host` and open the "Network" address on a phone on
-the same Wi-Fi. Email login works. For Google login, Firebase also requires the address to be listed
-under Authentication → Settings → Authorized domains, and Google pop-ups generally need a properly
-hosted HTTPS site.
+**Trying it on a phone:** run `npm run dev -w client -- --host` and open the "Network" address on a
+phone on the same Wi-Fi. Email login works. For Google login, Firebase also requires the address to
+be listed under Authentication → Settings → Authorized domains, and Google pop-ups generally need a
+properly hosted HTTPS site.
+
+### 4. Tests and checks
+
+All from the repo root:
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | The shared module's tests (run in New York time, to prove nothing depends on the host's timezone) and the API tests. The API tests start a throwaway MongoDB replica set, downloaded on the first run. |
+| `npm run lint` | Lints the client |
+| `npm run build` | Builds the client |
+
+## Deploying
+
+Production runs in three places: the client on **Vercel**, the API on **Render**'s free tier as a
+long-running Node service, and the data on **MongoDB Atlas**.
+
+### The setup wizard
+
+```bash
+bash scripts/setup-production.sh
+```
+
+It walks you through every step only you can do, opening each page and saying what to click: the
+Firebase project ID and sign-in methods, Atlas access and the connection string, seeding, Vercel's
+Firebase variables, creating the Render service with its environment variables, pointing Vercel at
+the API, Firebase's authorized domains, and a final end-to-end check. It checks that the API
+answers, accepts the site's origin and refuses requests without sign-in. It saves what it collects: the connection string and project ID in `server/.env`, and the
+public Vercel and Render URLs in `deploy.local` (git ignores both). Run it again any time: values
+already saved are offered as defaults.
+
+### The settings, for reference
+
+**Render** (New → Web Service, from this repository):
+
+| Setting | Value |
+| --- | --- |
+| Branch | `main` |
+| Root Directory | empty (npm must install from the repo root to link `@turftime/shared`) |
+| Build Command | `npm ci` |
+| Start Command | `npm start -w server` |
+| Instance Type | Free |
+| Health Check Path | `/api/turfs` |
+| `MONGODB_URI` | the Atlas connection string |
+| `FIREBASE_PROJECT_ID` | your Firebase project ID |
+| `CLIENT_ORIGIN` | the Vercel URL, like `https://turftime.vercel.app` (comma-separate several) |
+| `NODE_VERSION` | `22` |
+
+Don't set `PORT`: Render provides it.
+
+**Vercel:** Root Directory `client`, the six `VITE_FIREBASE_*` variables, and `VITE_API_URL` set to
+the Render URL with no trailing slash. Vite reads the variables only while building, so redeploy
+after changing them.
+
+**Firebase:** add the Vercel domain under Authentication → Settings → Authorized domains, or Google
+sign-in fails on the live site.
+
+**Cold starts:** Render's free tier sleeps after 15 minutes without requests. The next request then
+takes about 30–50 seconds while it wakes up; the app shows its normal loading state meanwhile. Open
+the site a minute before a demo. Free services in one Render workspace share 750 hours a month;
+a sleeping service uses none.
 
 ## Folder structure
 
@@ -104,62 +177,90 @@ client/
     components/       our reusable components
     components/ui/    shadcn/ui components
     pages/            one file per page
-    context/          AuthContext.jsx
-    firebase/         config.js
-    lib/              API client and hooks, Firestore booking service, sign-in validation, small hooks
+    context/          AuthContext.jsx: sign-in state and ID tokens for the API
+    firebase/         config.js: Firebase Authentication
+    lib/              API client, data hooks (Turfs, live availability), sign-in validation, small hooks
   .env.example        the client's environment variables
 server/
   src/
     app.js            createApp(): the Express API, with its database, token verifier and clock injected
-    index.js          starts the API
-    seed.js           npm run seed: upserts the starter Turfs
-    models.js         Mongoose models
-    routes/           one router per resource
+    index.js          starts the API: reads the config, connects, builds indexes, then listens
+    config.js         reads server/.env and the environment
+    database.js       builds every index, including the unique Slot index, before requests are taken
+    firebase.js       checks Firebase ID tokens with the Admin SDK
+    auth.js           sign-in middleware: checks the token and creates the user document
+    errors.js         the { error: { code, message } } responses
+    live.js           Server-Sent Events for the live slot grid
+    models.js         Mongoose models: Turf, Booking, Slot, User
+    routes/           turfs.js (Turfs, availability), bookings.js (book, My Bookings, cancel)
+    seed.js           npm run seed, using seedTurfs.js and the data in starterTurfs.js
   test/               Vitest + Supertest tests against createApp
   .env.example        the server's environment variables
 shared/
-  src/                Chattogram time, pricing, range checks, booking-detail validation, formatting
-  test/               Vitest tests, run in New York time to prove nothing depends on the host timezone
-firestore.rules       Firestore security rules (Bookings, until they move to the API)
+  src/                Chattogram time, cutoff, pricing, range checks, booking-detail validation, formatting
+  test/               Vitest tests, run in New York time
+scripts/
+  setup-production.sh the deployment setup wizard
 ```
 
-## Data saved for each booking
+## API
 
-Collection `bookings`: `turfId`, `turfName`, `sport`, `date` (`YYYY-MM-DD`), `startHour`, `hours`,
-`totalPrice`, `name`, `phone`, `teamName`, `players`, `userId`, `userEmail`,
-`status` (`confirmed` or `cancelled`), `createdAt`.
+Errors always have the shape `{ "error": { "code", "message" } }`, with a message the app shows
+as-is; a 400 for a Booking also has `fields`, a message per invalid field.
+
+| Endpoint | Who | What |
+| --- | --- | --- |
+| `GET /api/turfs` | anyone | The active Turfs |
+| `GET /api/turfs/:turfId` | anyone | One Turf, or 404 |
+| `GET /api/turfs/:turfId/availability?date=YYYY-MM-DD` | anyone | The taken hours for that date; no Player data. 400 outside the 7-day window |
+| `GET /api/turfs/:turfId/availability/stream?date=YYYY-MM-DD` | anyone | Server-Sent Events: an `availability` event whenever a Booking or Cancellation changes the taken hours |
+| `POST /api/bookings` | signed in | Books 1–3 hours. The server sets the price. 400 with field messages, or 409 `SLOT_TAKEN` |
+| `GET /api/bookings/mine` | signed in | Your own Bookings |
+| `POST /api/bookings/:id/cancel` | signed in | Cancels before the cutoff. 403 `CANCELLATION_CLOSED` from 6 hours before Start, 409 `ALREADY_CANCELLED`, 404 for anyone else's Booking |
+
+Signed-in requests send the Firebase ID token as `Authorization: Bearer <token>`.
+
+## Data
+
+MongoDB collections:
+
+- `turfs`: `_id` (a fixed slug like `agrabad-arena`), `name`, `location`, `sports`, `image`,
+  `dayRate`, `peakRate`, `description`, `amenities`, `active`.
+- `bookings`: `turfId`, `turfName`, `sport`, `date` (`YYYY-MM-DD`, Chattogram date), `startHour`,
+  `hours`, `totalPrice`, `name`, `phone`, `teamName`, `players`, `userId`, `userEmail`,
+  `status` (`confirmed` or `cancelled`), `cancelledBy`, `cancelledAt`, `createdAt`.
+  Cancelled Bookings are kept as history.
+- `slots`: one document per taken hour (`turfId`, `date`, `hour`, `kind`, `bookingId`, `userId`),
+  with a unique index on `turfId` + `date` + `hour`. A Booking and its Slots are saved in one
+  transaction, so a taken hour makes the whole Booking fail.
+- `users`: `uid`, `email`, `name`, `role` (`player` for everyone for now).
 
 ## Requirements and where they are met
 
 | Requirement | Files / components |
 | --- | --- |
-| **Week 13:** React project with Vite (JavaScript) | `vite.config.js`, `index.html`, `src/main.jsx`, all `.jsx` files |
+| **Week 13:** React project with Vite (JavaScript) | `client/vite.config.js`, `client/index.html`, `main.jsx`, all `.jsx` files |
 | Forms with controlled inputs | `pages/Login.jsx`, `pages/SignUp.jsx`, `components/BookingForm.jsx` (state in `pages/BookTurf.jsx`) |
-| Form validation (hand-written) | `lib/validation.js`; `validateBookingDetails` and `getRangeProblem` in `shared/src/`; errors shown by `components/FormField.jsx` and `components/ErrorMessage.jsx` |
+| Form validation (hand-written) | `lib/validation.js`; `validateBookingDetails` and `getRangeProblem` in `shared/src/`, used by both the form and the server; errors shown by `components/FormField.jsx` and `components/ErrorMessage.jsx` |
 | Reusable components with props | `components/SlotButton.jsx`, `TurfCard.jsx`, `BookingCard.jsx`, `PriceSummary.jsx`, `BookingForm.jsx`, `ConfirmationDialog.jsx` |
 | Reusable components with children | `components/PageWrapper.jsx`, `FormField.jsx`, `ProtectedRoute.jsx`, `PublicOnlyRoute.jsx`, `ErrorMessage.jsx`, `AuthCard.jsx` |
 | `useState` | `pages/BookTurf.jsx`, `pages/MyBookings.jsx`, `pages/Login.jsx`, `pages/Turfs.jsx`, `components/TurfImage.jsx`, `App.jsx` |
-| `useEffect` | `context/AuthContext.jsx` (auth listener), `pages/BookTurf.jsx` and `pages/MyBookings.jsx` (live data), `App.jsx` (theme), `lib/useNow.js` (timer), `lib/useDocumentTitle.js`, `components/Layout.jsx` |
-| Routing and navigation | `App.jsx` (routes), `components/Layout.jsx` (`Outlet`), `components/Navbar.jsx` (`NavLink`, `useNavigate`), `pages/BookTurf.jsx` (`useParams`), `components/ProtectedRoute.jsx` |
+| `useEffect` | `context/AuthContext.jsx` (auth listener), `lib/useAvailability.js` (live slot grid), `pages/MyBookings.jsx` (loading and refreshing on focus), `lib/useApi.js`, `App.jsx` (theme), `lib/useNow.js` (timer), `lib/useDocumentTitle.js`, `components/Layout.jsx` |
+| Routing and navigation | `App.jsx` (routes), `components/Layout.jsx` (`Outlet`), `components/Navbar.jsx` (`NavLink`, `useNavigate`), `pages/BookTurf.jsx` (`useParams`), `components/ProtectedRoute.jsx`, `lib/useSignInAgain.js` |
 | Debugging state, props, components | React DevTools and the browser console; `console.error` in `pages/BookTurf.jsx` and `pages/MyBookings.jsx`; `components/ErrorMessage.jsx` |
 | Tailwind CSS | `index.css`, class names in every component |
-| shadcn/ui | `components.json`, `components/ui/`; used in `Navbar.jsx` (dropdown, avatar, button), `BookTurf.jsx` (select, skeleton, alert, badge), `ConfirmationDialog.jsx` and `MyBookings.jsx` (dialog, tabs), `AuthCard.jsx` and `BookingCard.jsx` (card), `FormField.jsx` (label), `Rules.jsx` (accordion) |
-| **Week 14:** Firebase email/password authentication | `firebase/config.js`, `context/AuthContext.jsx`, `pages/SignUp.jsx`, `pages/Login.jsx`, `lib/authErrors.js` |
+| shadcn/ui | `components.json`, `components/ui/`; used in `Navbar.jsx` (dropdown, avatar, button), `BookTurf.jsx` (select, skeleton, alert, badge), `ConfirmationDialog.jsx` (dialog, alert) and `MyBookings.jsx` (dialog, tabs), `AuthCard.jsx` and `BookingCard.jsx` (card), `FormField.jsx` (label), `Rules.jsx` (accordion) |
+| **Week 14:** Firebase email/password authentication | `firebase/config.js`, `context/AuthContext.jsx`, `pages/SignUp.jsx`, `pages/Login.jsx`, `lib/authErrors.js`; checked on the server in `server/src/auth.js` |
 | **Week 14:** Google sign-in | `firebase/config.js` (`googleProvider`), `loginWithGoogle` in `context/AuthContext.jsx`, `components/GoogleButton.jsx` |
 
 Paths without a folder prefix are inside `client/src/`.
 
 ## Known limits
 
-- **Double booking:** the app re-checks the server just before saving, but two people clicking
-  within the same fraction of a second could both succeed. Closing that gap needs a Firestore
-  transaction or server code.
-- **Privacy:** every signed-in user can read all booking documents, including names and phone
-  numbers, because the app reads them to find taken slots. A real product would keep a separate
-  collection with only the taken hours.
-- **Trust:** the price and form checks run in the browser. The security rules check who is writing,
-  not whether the price is correct.
-- There is no online payment.
-- `npm audit` reports issues in `@grpc/grpc-js`, which Firestore uses in Node.js, not in the browser
-  app. Do not run `npm audit fix --force`: it downgrades Firebase to a very old version.
-- Firebase is kept on `12.15` (`~` in `client/package.json`) because some newer packages ask for Node 24.
+- There is no online payment: Players pay at the Turf.
+- The live slot grid uses an in-process event emitter, which works because the API runs as a
+  single instance. Running several instances would need a shared channel between them.
+- Render's free tier sleeps when idle, so the first request after a quiet spell is slow (see
+  [Cold starts](#the-settings-for-reference)).
+- Firebase is kept on `12.15` (`~` in `client/package.json`) because some newer packages ask for
+  Node 24.

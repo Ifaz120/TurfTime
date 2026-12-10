@@ -1,22 +1,19 @@
 import { createApp } from './app.js'
-import { connectDatabase, loadEnvFile, readConfig } from './config.js'
-import { getModels } from './models.js'
+import { connectDatabase, loadEnvFile, readConfig, requireFirebaseProjectId } from './config.js'
+import { prepareDatabase } from './database.js'
+import { createFirebaseVerifier } from './firebase.js'
 
 loadEnvFile()
 const config = readConfig()
+const verifyToken = createFirebaseVerifier(requireFirebaseProjectId(config))
 const connection = await connectDatabase(config.mongodbUri)
 
 // Build every index before taking requests; if one can't be created, stop
-for (const model of Object.values(getModels(connection))) {
-  await model.syncIndexes()
-}
+await prepareDatabase(connection)
 
 const app = createApp({
   connection,
-  // Firebase token checks arrive with the bookings API
-  verifyToken: async () => {
-    throw new Error('Token verification is not set up yet')
-  },
+  verifyToken,
   now: () => new Date(),
   corsOrigins: config.corsOrigins,
 })

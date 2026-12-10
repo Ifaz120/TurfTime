@@ -1,4 +1,5 @@
 import { CircleCheck } from 'lucide-react'
+import { CANCELLATION_CUTOFF_HOURS } from '@turftime/shared'
 import PageWrapper from '@/components/PageWrapper'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
@@ -13,10 +14,11 @@ const rules = [
 ]
 
 const cancellationPolicy = [
-  'Cancel any upcoming booking from My Bookings before the session ends.',
-  'The slot opens for other players immediately.',
+  `Cancel from My Bookings up to ${CANCELLATION_CUTOFF_HOURS} hours before your booking starts. Each booking shows until when.`,
+  `Inside those ${CANCELLATION_CUTOFF_HOURS} hours, or once a booking has started, it can't be cancelled.`,
+  'A cancelled slot opens for other players straight away.',
   'Payment is made at the turf, so there is nothing to refund online.',
-  'Please cancel at least 6 hours ahead so another team can use the time.',
+  'All times are Chattogram time.',
 ]
 
 const faqs = [

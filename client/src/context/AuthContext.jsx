@@ -11,6 +11,16 @@ import { auth, googleProvider } from '@/firebase/config'
 
 const AuthContext = createContext(null)
 
+// Module-level so they keep the same identity across renders (safe as effect dependencies)
+function logout() {
+  return signOut(auth)
+}
+
+// A fresh Firebase ID token for API requests (Firebase renews it when it nears expiry)
+function getIdToken() {
+  return auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null)
+}
+
 function toAppUser(firebaseUser) {
   if (!firebaseUser) return null
   const { uid, email, displayName, photoURL } = firebaseUser
@@ -45,11 +55,7 @@ export function AuthProvider({ children }) {
     return signInWithPopup(auth, googleProvider)
   }
 
-  function logout() {
-    return signOut(auth)
-  }
-
-  const value = { user, loading, signup, login, loginWithGoogle, logout }
+  const value = { user, loading, signup, login, loginWithGoogle, logout, getIdToken }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

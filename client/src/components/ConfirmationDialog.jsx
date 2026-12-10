@@ -1,4 +1,6 @@
+import { TriangleAlert } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -8,9 +10,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { formatDate, formatTaka, formatTimeRange } from '@turftime/shared'
+import {
+  canPlayerCancel,
+  CANCELLATION_CUTOFF_HOURS,
+  formatDate,
+  formatTaka,
+  formatTimeRange,
+} from '@turftime/shared'
 
-export default function ConfirmationDialog({ booking, onClose }) {
+// Props: booking (as the API returned it), now, onClose
+export default function ConfirmationDialog({ booking, now, onClose }) {
   const navigate = useNavigate()
 
   if (!booking) return null
@@ -34,6 +43,17 @@ export default function ConfirmationDialog({ booking, onClose }) {
           <DialogTitle>Your slot is booked</DialogTitle>
           <DialogDescription>Please arrive 10 minutes before your start time.</DialogDescription>
         </DialogHeader>
+
+        {/* Booked inside the Cancellation cutoff: there is no way back */}
+        {!canPlayerCancel(booking, now) && (
+          <Alert>
+            <TriangleAlert />
+            <AlertTitle>This booking can&apos;t be cancelled</AlertTitle>
+            <AlertDescription>
+              It starts within {CANCELLATION_CUTOFF_HOURS} hours, after the cancellation cutoff.
+            </AlertDescription>
+          </Alert>
+        )}
 
         <dl className="divide-y rounded-2xl bg-muted px-4">
           {rows.map(([label, value]) => (

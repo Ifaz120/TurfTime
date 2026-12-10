@@ -1,12 +1,33 @@
-// One booking. Props: booking, onCancel (optional, shows the cancel button)
-import { CalendarDays, Clock, Users } from 'lucide-react'
+// One booking. Props: booking, now, onCancel (optional, shows the cancel button)
+import { CalendarDays, Clock, Lock, Users } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { formatDate, formatTaka, formatTimeRange } from '@turftime/shared'
+import {
+  canPlayerCancel,
+  formatChattogramDateTime,
+  formatDate,
+  formatDuration,
+  formatTaka,
+  formatTimeRange,
+  getBookingStart,
+  getCancellationCutoff,
+} from '@turftime/shared'
 
-export default function BookingCard({ booking, onCancel }) {
+// Why a Booking can or can't be cancelled, in Chattogram time (ADR-0001)
+function getCancelNote(booking, now) {
+  if (canPlayerCancel(booking, now)) {
+    return `Free to cancel until ${formatChattogramDateTime(getCancellationCutoff(booking))}`
+  }
+  const untilStart = getBookingStart(booking) - now
+  return untilStart > 0
+    ? `Cancellation closed: starts in ${formatDuration(untilStart)}`
+    : 'Cancellation closed: already started'
+}
+
+export default function BookingCard({ booking, now, onCancel }) {
   const isCancelled = booking.status === 'cancelled'
+  const canCancel = canPlayerCancel(booking, now)
 
   return (
     <Card className="rounded-3xl text-base shadow-sm [--card-spacing:--spacing(5)]">
@@ -46,11 +67,26 @@ export default function BookingCard({ booking, onCancel }) {
             </p>
           </div>
           {onCancel && (
-            <Button variant="destructive" className="press" onClick={() => onCancel(booking)}>
+            <Button
+              variant="destructive"
+              className="press"
+              onClick={() => onCancel(booking)}
+              disabled={!canCancel}
+              aria-describedby={`cancel-note-${booking.id}`}
+            >
               Cancel booking
             </Button>
           )}
         </div>
+        {onCancel && (
+          <p
+            id={`cancel-note-${booking.id}`}
+            className="flex items-center gap-1.5 text-xs text-muted-foreground"
+          >
+            {!canCancel && <Lock className="size-3.5" aria-hidden="true" />}
+            {getCancelNote(booking, now)}
+          </p>
+        )}
       </CardContent>
     </Card>
   )

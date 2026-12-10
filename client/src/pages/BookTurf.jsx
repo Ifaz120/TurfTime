@@ -1,15 +1,13 @@
-import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import {
-  calculatePrice,
   getNext7Days,
   getRangeProblem,
   isPastSlot,
   SLOT_HOURS,
   validateBookingDetails,
 } from '@turftime/shared'
-import { Loader2, MapPin } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Loader2, LogIn, MapPin } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import BookingForm from '@/components/BookingForm'
 import ConfirmationDialog from '@/components/ConfirmationDialog'
@@ -27,17 +25,13 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/context/AuthContext'
-import { db } from '@/firebase/config'
-import { createBooking, SlotTakenError } from '@/lib/bookingService'
+import { apiFetch } from '@/lib/api'
 import { useTurf } from '@/lib/useApi'
+import { useAvailability } from '@/lib/useAvailability'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { useNow } from '@/lib/useNow'
+import { useSignInAgain } from '@/lib/useSignInAgain'
 import { cn } from '@/lib/utils'
-
-// One document per booked hour, so this never exposes anyone's personal details
-function bookedSlotsQuery(turfId, date) {
-  return query(collection(db, 'slots'), where('turfId', '==', turfId), where('date', '==', date))
-}
 
 export default function BookTurf() {
   const { turfId } = useParams()
@@ -70,7 +64,9 @@ export default function BookTurf() {
 
 function BookingScreen({ turf }) {
   useDocumentTitle(`Book ${turf.name}`)
-  const { user } = useAuth()
+  const { user, loading: authLoading, getIdToken } = useAuth()
+  const signInAgain = useSignInAgain()
+  const location = useLocation()
   const now = useNow()
   const days = getNext7Days(now)
 
@@ -82,34 +78,17 @@ function BookingScreen({ turf }) {
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [confirmedBooking, setConfirmedBooking] = useState(null)
-  const [availability, setAvailability] = useState({ date: null, bookedHours: [], failed: false })
 
   // After Chattogram midnight, a date that has left the 7-day window falls back to today
   const selectedDate = days.some((day) => day.value === pickedDate) ? pickedDate : days[0].value
 
-  const formValues = { ...details, name: details.name ?? user.displayName ?? '' }
+  const formValues = { ...details, name: details.name ?? user?.displayName ?? '' }
 
-  // Live availability: runs again whenever a booking changes
-  useEffect(() => {
-    const unsubscribe = onSnapshot(
-      bookedSlotsQuery(turf.id, selectedDate),
-      (snapshot) => {
-        const bookedHours = snapshot.docs.map((doc) => doc.data().hour)
-        setAvailability({ date: selectedDate, bookedHours, failed: false })
-      },
-      (error) => {
-        console.error('Could not load availability:', error)
-        setAvailability({ date: selectedDate, bookedHours: [], failed: true })
-        toast.error('Could not load the slots. Check your connection.')
-      },
-    )
-    // Stop the old listener before starting a new one
-    return unsubscribe
-  }, [turf.id, selectedDate])
-
-  const loading = availability.date !== selectedDate
-  const loadFailed = !loading && availability.failed
-  const bookedHours = loading ? [] : availability.bookedHours
+  // Live: refetched whenever someone books on this Turf and date
+  const availability = useAvailability(turf.id, selectedDate)
+  const { loading } = availability
+  const loadFailed = Boolean(availability.error)
+  const bookedHours = availability.takenHours
 
   const rangeProblem =
     startHour === null || loading || submitting
@@ -154,38 +133,47 @@ function BookingScreen({ turf }) {
 
     setSubmitting(true)
     try {
-      const booking = {
-        turfId: turf.id,
-        turfName: turf.name,
-        sport,
-        date: selectedDate,
-        startHour,
-        hours,
-        totalPrice: calculatePrice(turf, startHour, hours).total,
-        name: formValues.name.trim(),
-        phone: formValues.phone.trim(),
-        teamName: formValues.teamName.trim(),
-        players: Number(formValues.players),
-        userId: user.uid,
-        userEmail: user.email,
-        status: 'confirmed',
-      }
-      // The transaction fails if someone else took any of these hours first
-      const bookingId = await createBooking(booking)
+      // No price is sent: the server works it out from the Turf's rates
+      const { booking } = await apiFetch('/api/bookings', {
+        method: 'POST',
+        token: await getIdToken(),
+        body: {
+          turfId: turf.id,
+          sport,
+          date: selectedDate,
+          startHour,
+          hours,
+          name: formValues.name.trim(),
+          phone: formValues.phone.trim(),
+          teamName: formValues.teamName.trim(),
+          players: Number(formValues.players),
+        },
+      })
 
-      setConfirmedBooking({ id: bookingId, ...booking })
+      setConfirmedBooking(booking)
       setStartHour(null)
       toast.success('Booking confirmed')
     } catch (error) {
-      if (error instanceof SlotTakenError) {
-        toast.error('Someone just booked that time. Please pick another slot.')
-        setStartHour(null)
-      } else {
-        console.error('Booking failed:', error)
-        toast.error('Your booking was not saved. Please try again.')
-      }
+      await handleBookingError(error)
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function handleBookingError(error) {
+    if (error.code === 'SLOT_TAKEN') {
+      toast.error('Someone just booked that time. Please pick another slot.')
+      setStartHour(null)
+    } else if (error.status === 401) {
+      toast.error(error.message)
+      await signInAgain()
+    } else if (error.status === 400) {
+      const { slot, date, ...fieldErrors } = error.fields
+      setErrors({ ...fieldErrors, slot: slot ?? date })
+      toast.error(error.message)
+    } else {
+      console.error('Booking failed:', error)
+      toast.error(error.message)
     }
   }
 
@@ -266,7 +254,7 @@ function BookingScreen({ turf }) {
               <Alert variant="destructive">
                 <AlertTitle>Slots could not be loaded</AlertTitle>
                 <AlertDescription>
-                  Check your connection and the Firestore setup, then reload the page.
+                  {availability.error?.message} Reload the page to try again.
                 </AlertDescription>
               </Alert>
             ) : (
@@ -315,22 +303,41 @@ function BookingScreen({ turf }) {
           <PriceSummary turf={turf} date={selectedDate} startHour={startHour} hours={hours} />
         </div>
 
-        <section className={cn(panel, 'space-y-5')}>
-          <h2 className="section-title">Your details</h2>
-          <BookingForm sport={sport} values={formValues} errors={errors} onChange={handleDetailChange} />
-          <Button
-            type="submit"
-            size="lg"
-            className="press w-full sm:w-auto"
-            disabled={submitting || loading || loadFailed || Boolean(rangeProblem)}
-          >
-            {submitting && <Loader2 className="animate-spin" />}
-            {submitting ? 'Confirming…' : 'Confirm Booking'}
-          </Button>
-        </section>
+        {user ? (
+          <section className={cn(panel, 'space-y-5')}>
+            <h2 className="section-title">Your details</h2>
+            <BookingForm sport={sport} values={formValues} errors={errors} onChange={handleDetailChange} />
+            <Button
+              type="submit"
+              size="lg"
+              className="press w-full sm:w-auto"
+              disabled={submitting || loading || loadFailed || Boolean(rangeProblem)}
+            >
+              {submitting && <Loader2 className="animate-spin" />}
+              {submitting ? 'Confirming…' : 'Confirm Booking'}
+            </Button>
+          </section>
+        ) : authLoading ? (
+          // Firebase is still restoring the session; don't flash the sign-in prompt
+          <Skeleton className="h-40 rounded-3xl" />
+        ) : (
+          <section className={cn(panel, 'space-y-3')}>
+            <h2 className="section-title">Sign in to book</h2>
+            <p className="text-sm text-muted-foreground">
+              Anyone can check the open slots. To book one, log in or create a free account and
+              you&apos;ll come straight back to this turf.
+            </p>
+            <Button asChild size="lg" className="press w-full sm:w-auto">
+              <Link to="/login" state={{ from: location.pathname }}>
+                <LogIn />
+                Sign in to book
+              </Link>
+            </Button>
+          </section>
+        )}
       </form>
 
-      <ConfirmationDialog booking={confirmedBooking} onClose={handleBookAnother} />
+      <ConfirmationDialog booking={confirmedBooking} now={now} onClose={handleBookAnother} />
     </PageWrapper>
   )
 }

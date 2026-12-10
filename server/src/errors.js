@@ -7,14 +7,30 @@ export class HttpError extends Error {
   }
 }
 
+export function badRequest(code, message, fields) {
+  const error = new HttpError(400, code, message)
+  if (fields) error.fields = fields
+  return error
+}
+
+export function forbidden(code, message) {
+  return new HttpError(403, code, message)
+}
+
+export function conflict(code, message) {
+  return new HttpError(409, code, message)
+}
+
 export function notFound(message = 'Not found.') {
   return new HttpError(404, 'NOT_FOUND', message)
 }
 
-// Every error leaves the API as { error: { code, message } }
+// Every error leaves the API as { error: { code, message } }, plus { fields } for a 400 with field messages
 export function errorHandler(error, _req, res, _next) {
   if (error instanceof HttpError) {
-    res.status(error.status).json({ error: { code: error.code, message: error.message } })
+    const body = { code: error.code, message: error.message }
+    if (error.fields) body.fields = error.fields
+    res.status(error.status).json({ error: body })
     return
   }
   if (error.type === 'entity.parse.failed') {
