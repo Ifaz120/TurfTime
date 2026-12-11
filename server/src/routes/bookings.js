@@ -1,17 +1,16 @@
 import { Router } from 'express'
-import mongoose from 'mongoose'
 import {
   calculatePrice,
-  canPlayerCancel,
-  CANCELLATION_CUTOFF_HOURS,
   DAYS_TO_SHOW,
   getRangeProblem,
   isWithinBookingWindow,
+  ROLES,
   SPORTS,
   validateBookingDetails,
 } from '@turftime/shared'
 import { requireAuth } from '../auth.js'
-import { badRequest, conflict, forbidden, notFound } from '../errors.js'
+import { cancelBooking } from '../cancellation.js'
+import { badRequest, conflict } from '../errors.js'
 
 const DUPLICATE_KEY = 11000
 
@@ -74,32 +73,10 @@ export function bookingsRouter({ models, verifyToken, now, hub }) {
   })
 
   router.post('/:id/cancel', async (req, res) => {
-    const cancelled = await Booking.db.transaction(async (session) => {
-      // Someone else's Booking is "not found" too, so the API doesn't reveal that it exists
-      const booking = mongoose.isValidObjectId(req.params.id)
-        ? await Booking.findOne({ _id: req.params.id, userId: req.user.uid }).session(session)
-        : null
-      if (!booking) throw notFound('There is no such booking.')
-      if (booking.status === 'cancelled') {
-        throw conflict('ALREADY_CANCELLED', 'This booking is already cancelled.')
-      }
-      // Judged by the server's clock only; this also covers Bookings that have started or ended
-      if (!canPlayerCancel(booking, now())) {
-        throw forbidden(
-          'CANCELLATION_CLOSED',
-          `Cancellation closed: a booking can only be cancelled up to ${CANCELLATION_CUTOFF_HOURS} hours before it starts.`,
-        )
-      }
-      booking.status = 'cancelled'
-      booking.cancelledBy = 'player'
-      booking.cancelledAt = now()
-      await booking.save({ session })
-      // Frees the hours for other Players; the Booking itself is kept as history
-      await Slot.deleteMany({ bookingId: booking._id }, { session })
-      return booking
-    })
-
-    hub.publish(cancelled.turfId, cancelled.date)
+    const cancelled = await cancelBooking(
+      { models, now, hub },
+      { id: req.params.id, filter: { userId: req.user.uid }, by: ROLES.player },
+    )
     res.json({ booking: cancelled })
   })
 

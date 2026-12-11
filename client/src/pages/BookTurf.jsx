@@ -195,7 +195,7 @@ function BookingScreen({ turf }) {
             <MapPin className="size-4" aria-hidden="true" />
             {turf.location}
           </p>
-          <p className="mt-2 text-sm">{turf.description}</p>
+          {turf.description && <p className="mt-2 text-sm">{turf.description}</p>}
           <ul className="mt-3 flex flex-wrap gap-1.5">
             {turf.amenities.map((item) => (
               <li key={item}>

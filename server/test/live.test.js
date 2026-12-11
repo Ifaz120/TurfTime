@@ -1,5 +1,6 @@
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { makeAdmin } from '../src/roles.js'
 import { seedTurfs } from '../src/seedTurfs.js'
 import { authHeader, buildApp, players, startDatabase } from './harness.js'
 
@@ -143,6 +144,25 @@ describe('GET /api/turfs/:turfId/availability/stream', () => {
     const response = await request(app)
       .post(`/api/bookings/${booking.id}/cancel`)
       .set(authHeader(players.rahim))
+    expect(response.status).toBe(200)
+
+    await waitFor(() => stream.events.length > 0)
+    expect(stream.events).toEqual([
+      { event: 'availability', data: { turfId: 'agrabad-arena', date: TOMORROW } },
+    ])
+    await stream.close()
+  })
+
+  it('sends an event when an Admin Cancellation frees Slots on that Turf and date', async () => {
+    const booking = (await book()).body.booking
+    await request(app).get('/api/me').set(authHeader(players.karim)) // signs in once
+    await makeAdmin(db.connection, players.karim.email)
+    const stream = await openStream('agrabad-arena', TOMORROW)
+
+    const response = await request(app)
+      .post(`/api/admin/bookings/${booking.id}/cancel`)
+      .set(authHeader(players.karim))
+      .send({ reason: 'Pitch maintenance.' })
     expect(response.status).toBe(200)
 
     await waitFor(() => stream.events.length > 0)

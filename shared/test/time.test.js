@@ -7,6 +7,8 @@ import {
   getChattogramToday,
   getNext7Days,
   hasBookingEnded,
+  hasBookingStarted,
+  canAdminCancel,
   isPastSlot,
   isWithinBookingWindow,
 } from '../src/index.js'
@@ -69,6 +71,30 @@ describe('canPlayerCancel', () => {
   it('is false once the Booking has started or ended', () => {
     expect(canPlayerCancel(booking, new Date('2026-12-10T13:30:00Z'))).toBe(false)
     expect(canPlayerCancel(booking, new Date('2026-12-11T00:00:00Z'))).toBe(false)
+  })
+})
+
+describe('canAdminCancel', () => {
+  const booking = { date: '2026-12-10', startHour: 19, hours: 2 }
+
+  it('is true past the Player cutoff, up to one second before Start', () => {
+    expect(canAdminCancel(booking, new Date('2026-12-10T12:59:59Z'))).toBe(true)
+  })
+
+  it('is false from Start on', () => {
+    expect(canAdminCancel(booking, new Date('2026-12-10T13:00:00Z'))).toBe(false)
+  })
+})
+
+describe('hasBookingStarted', () => {
+  const booking = { date: '2026-12-10', startHour: 19, hours: 2 }
+
+  it('is false one second before Start', () => {
+    expect(hasBookingStarted(booking, new Date('2026-12-10T12:59:59Z'))).toBe(false)
+  })
+
+  it('is true at Start', () => {
+    expect(hasBookingStarted(booking, new Date('2026-12-10T13:00:00Z'))).toBe(true)
   })
 })
 

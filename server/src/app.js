@@ -24,7 +24,7 @@ export function createApp({ connection, verifyToken, now = () => new Date(), cor
   app.use('/api/turfs', turfsRouter({ models, now, hub }))
   app.use('/api/bookings', bookingsRouter({ models, verifyToken, now, hub }))
   app.use('/api/me', meRouter({ models, verifyToken }))
-  app.use('/api/admin', adminRouter({ models, verifyToken }))
+  app.use('/api/admin', adminRouter({ models, verifyToken, now, hub }))
 
   app.use((_req, _res, next) => next(notFound('No such API endpoint.')))
   app.use(errorHandler)

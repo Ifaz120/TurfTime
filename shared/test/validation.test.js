@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { validateBookingDetails } from '../src/index.js'
+import { getCancellationReasonProblem, validateBookingDetails } from '../src/index.js'
 
 const valid = { name: 'Rahim Uddin', phone: '01712345678', teamName: 'Port City Strikers', players: 10 }
 
@@ -60,5 +60,23 @@ describe('validateBookingDetails', () => {
 
   it('rejects an unknown sport', () => {
     expect(validateBookingDetails(valid, 'Tennis')).toEqual({ sport: 'Pick Football or Cricket.' })
+  })
+})
+
+describe('getCancellationReasonProblem', () => {
+  it('accepts a reason, ignoring the spaces around it', () => {
+    expect(getCancellationReasonProblem('  Floodlights are being repaired.  ')).toBe('')
+  })
+
+  it('accepts exactly 200 characters', () => {
+    expect(getCancellationReasonProblem('x'.repeat(200))).toBe('')
+  })
+
+  it.each([undefined, null, '', '   ', 42])('requires a reason, refusing %j', (reason) => {
+    expect(getCancellationReasonProblem(reason)).toBe('Give a reason: the Player will see it.')
+  })
+
+  it('refuses over 200 characters', () => {
+    expect(getCancellationReasonProblem('x'.repeat(201))).toBe('Keep the reason to 200 characters.')
   })
 })

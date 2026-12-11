@@ -34,7 +34,7 @@ export default function TurfCard({ turf }) {
           </p>
         </div>
 
-        <p className="text-sm text-muted-foreground">{turf.description}</p>
+        {turf.description && <p className="text-sm text-muted-foreground">{turf.description}</p>}
 
         <dl className="mt-auto grid grid-cols-2 gap-2 rounded-2xl bg-muted p-3 text-sm">
           <div>

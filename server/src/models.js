@@ -1,12 +1,13 @@
 import mongoose from 'mongoose'
 import { getCancellationCutoff, ROLE_NAMES, ROLES, SPORTS } from '@turftime/shared'
 
-// Sends `id` instead of Mongo's `_id` and `__v`
-function toClientJSON(schema) {
+// Sends `id` instead of Mongo's `_id` and `__v`, and leaves out the `hidden` fields
+function toClientJSON(schema, hidden = []) {
   schema.set('toJSON', {
     versionKey: false,
     transform(_doc, ret) {
       const { _id, ...rest } = ret
+      for (const field of hidden) delete rest[field]
       return { id: _id, ...rest }
     },
   })
@@ -22,11 +23,15 @@ const turfSchema = toClientJSON(
     image: { type: String, required: true },
     dayRate: { type: Number, required: true, min: 0 },
     peakRate: { type: Number, required: true, min: 0 },
-    description: { type: String, required: true },
+    description: { type: String, default: '' },
     amenities: { type: [String], default: [] },
     // A Deactivated Turf is hidden from Players; Turfs are never deleted
     active: { type: Boolean, default: true },
+    // Planned: the people who run this Turf, for a role still to be specified (it will get
+    // its own glossary entry and ADR). Always empty for now, used by nothing, never sent.
+    ownerIds: { type: [String], default: [], select: false },
   }),
+  ['ownerIds'],
 )
 
 const bookingSchema = new mongoose.Schema(
@@ -47,6 +52,8 @@ const bookingSchema = new mongoose.Schema(
     status: { type: String, enum: ['confirmed', 'cancelled'], default: 'confirmed' },
     cancelledBy: { type: String, enum: ['player', 'admin'] },
     cancelledAt: { type: Date },
+    // Set only when an Admin cancels; shown to the Player
+    cancellationReason: { type: String },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 )

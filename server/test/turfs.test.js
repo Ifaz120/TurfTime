@@ -115,3 +115,22 @@ describe('seedTurfs after a Turf is deactivated', () => {
     expect(response.status).toBe(404)
   })
 })
+
+describe('seedTurfs after an Admin edits a starter Turf', () => {
+  it('keeps the edits', async () => {
+    await db.connection
+      .collection('turfs')
+      .updateOne({ _id: 'agrabad-arena' }, { $set: { name: 'Agrabad Arena Pro', peakRate: 3000 } })
+
+    expect(await seedTurfs(db.connection)).toEqual({ created: 0, updated: 0 })
+
+    const response = await request(app).get('/api/turfs/agrabad-arena')
+    expect(response.body.turf).toMatchObject({ name: 'Agrabad Arena Pro', peakRate: 3000 })
+  })
+
+  it('still adds a starter Turf that is missing', async () => {
+    await db.connection.collection('turfs').deleteOne({ _id: 'agrabad-arena' })
+
+    expect(await seedTurfs(db.connection)).toEqual({ created: 1, updated: 0 })
+  })
+})

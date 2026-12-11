@@ -45,6 +45,16 @@ export function canPlayerCancel(booking, now = new Date()) {
   return now < getCancellationCutoff(booking)
 }
 
+// From Start on, a Booking is history: no one can cancel it
+export function hasBookingStarted(booking, now = new Date()) {
+  return getBookingStart(booking) <= now
+}
+
+// An Admin can cancel past the Cancellation cutoff, but not once the Booking has started
+export function canAdminCancel(booking, now = new Date()) {
+  return !hasBookingStarted(booking, now)
+}
+
 export function hasBookingEnded(booking, now = new Date()) {
   return getBookingEnd(booking) <= now
 }

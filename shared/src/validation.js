@@ -47,3 +47,15 @@ export function validateBookingDetails({ name, phone, teamName, players }, sport
     players: playersError,
   })
 }
+
+export const CANCELLATION_REASON_MAX = 200
+
+// Returns the message for an invalid Cancellation reason, or '' when it's fine.
+// The reason is shown to the Player, so it's required and kept short.
+export function getCancellationReasonProblem(reason) {
+  if (!text(reason)) return 'Give a reason: the Player will see it.'
+  if (text(reason).length > CANCELLATION_REASON_MAX) {
+    return `Keep the reason to ${CANCELLATION_REASON_MAX} characters.`
+  }
+  return ''
+}

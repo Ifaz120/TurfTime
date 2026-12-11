@@ -87,7 +87,7 @@ port 27017 (common on university Wi-Fi). Try a phone hotspot.
 
 ```bash
 npm install
-npm run seed   # creates the three starter Turfs; safe to run again
+npm run seed   # adds any starter Turf that's missing; never undoes an Admin's edits
 npm run dev    # starts the API (port 4000) and the client (usually http://localhost:5173)
 ```
 
@@ -178,6 +178,7 @@ client/
     index.css         Tailwind, colours, dark mode
     components/       our reusable components
     components/ui/    shadcn/ui components
+    components/admin/ the Admin dashboard sections
     pages/            one file per page
     context/          AuthContext.jsx: sign-in state and ID tokens for the API
     firebase/         config.js: Firebase Authentication
@@ -195,8 +196,10 @@ server/
     live.js           Server-Sent Events for the live slot grid
     models.js         Mongoose models: Turf, Booking, Slot, User
     roles.js          makeAdmin / removeAdmin, used by the make-admin and remove-admin scripts
+    cancellation.js   cancelBooking: the one Cancellation (transaction and live update), for Players and Admins
     routes/           turfs.js (Turfs, availability), bookings.js (book, My Bookings, cancel),
-                      me.js (who am I), admin.js (everything behind the Admin role)
+                      me.js (who am I), admin.js (the Admin gate, with one router per
+                      resource behind it: adminBookings.js, adminTurfs.js)
     seed.js           npm run seed, using seedTurfs.js and the data in starterTurfs.js
   test/               Vitest + Supertest tests against createApp
   .env.example        the server's environment variables
@@ -222,6 +225,11 @@ as-is; a 400 for a Booking also has `fields`, a message per invalid field.
 | `GET /api/bookings/mine` | signed in | Your own Bookings |
 | `POST /api/bookings/:id/cancel` | signed in | Cancels before the cutoff. 403 `CANCELLATION_CLOSED` from 6 hours before Start, 409 `ALREADY_CANCELLED`, 404 for anyone else's Booking |
 | `GET /api/me` | signed in | Your uid, email, name and role (`player` or `admin`) |
+| `GET /api/admin/bookings?date=YYYY-MM-DD&turfId=` | Admin | Every Booking on a date (past dates too), cancelled ones included, with contact details, sorted by Turf id then start hour. `turfId` is optional. 400 `INVALID_DATE` |
+| `POST /api/admin/bookings/:id/cancel` | Admin | Cancels any Booking before its Start, past the Cancellation cutoff, with `{ reason }` (required, up to 200 characters) that the Player sees. 400 `INVALID_REASON`, 403 `BOOKING_STARTED`, 409 `ALREADY_CANCELLED`, 404 for an unknown Booking |
+| `GET /api/admin/turfs` | Admin | Every Turf, deactivated ones too |
+| `POST /api/admin/turfs` | Admin | Adds a Turf. Its id is made from the name and never changes. 400 `INVALID_TURF` with a message per field, 409 `TURF_EXISTS` if the id is taken |
+| `PATCH /api/admin/turfs/:id` | Admin | Edits any detail except the id; `{ active: false }` deactivates and `{ active: true }` reactivates. Existing Bookings keep their price and Turf name. 400 `INVALID_TURF` per field, 404 for an unknown Turf. There is no delete |
 
 Signed-in requests send the Firebase ID token as `Authorization: Bearer <token>`.
 Everything under `/api/admin` also needs the Admin role, checked on every request: 403 `NOT_ADMIN`
@@ -233,10 +241,12 @@ computer with `server/.env` pointing at Atlas.
 MongoDB collections:
 
 - `turfs`: `_id` (a fixed slug like `agrabad-arena`), `name`, `location`, `sports`, `image`,
-  `dayRate`, `peakRate`, `description`, `amenities`, `active`.
+  `dayRate`, `peakRate`, `description` (optional), `amenities`, `active`, and `ownerIds` (empty
+  and unused, kept for a planned role that runs single Turfs; never sent by the API).
 - `bookings`: `turfId`, `turfName`, `sport`, `date` (`YYYY-MM-DD`, Chattogram date), `startHour`,
   `hours`, `totalPrice`, `name`, `phone`, `teamName`, `players`, `userId`, `userEmail`,
-  `status` (`confirmed` or `cancelled`), `cancelledBy`, `cancelledAt`, `createdAt`.
+  `status` (`confirmed` or `cancelled`), `cancelledBy` (`player` or `admin`), `cancelledAt`,
+  `cancellationReason` (Admin Cancellations only), `createdAt`.
   Cancelled Bookings are kept as history.
 - `slots`: one document per taken hour (`turfId`, `date`, `hour`, `kind`, `bookingId`, `userId`),
   with a unique index on `turfId` + `date` + `hour`. A Booking and its Slots are saved in one
@@ -253,7 +263,7 @@ MongoDB collections:
 | Reusable components with props | `components/SlotButton.jsx`, `TurfCard.jsx`, `BookingCard.jsx`, `PriceSummary.jsx`, `BookingForm.jsx`, `ConfirmationDialog.jsx` |
 | Reusable components with children | `components/PageWrapper.jsx`, `FormField.jsx`, `ProtectedRoute.jsx`, `PublicOnlyRoute.jsx`, `ErrorMessage.jsx`, `AuthCard.jsx` |
 | `useState` | `pages/BookTurf.jsx`, `pages/MyBookings.jsx`, `pages/Login.jsx`, `pages/Turfs.jsx`, `components/TurfImage.jsx`, `App.jsx` |
-| `useEffect` | `context/AuthContext.jsx` (auth listener), `lib/useAvailability.js` (live slot grid), `pages/MyBookings.jsx` (loading and refreshing on focus), `lib/useApi.js`, `App.jsx` (theme), `lib/useNow.js` (timer), `lib/useDocumentTitle.js`, `components/Layout.jsx` |
+| `useEffect` | `context/AuthContext.jsx` (auth listener), `lib/useAvailability.js` (live slot grid), `lib/useApi.js` (`useApi`, and `useAuthedApi` for signed-in loading and refreshing on focus, used by `pages/MyBookings.jsx` and the Admin dashboard sections), `App.jsx` (theme), `lib/useNow.js` (timer), `lib/useDocumentTitle.js`, `components/Layout.jsx` |
 | Routing and navigation | `App.jsx` (routes), `components/Layout.jsx` (`Outlet`), `components/Navbar.jsx` (`NavLink`, `useNavigate`), `pages/BookTurf.jsx` (`useParams`), `components/ProtectedRoute.jsx`, `lib/useSignInAgain.js` |
 | Debugging state, props, components | React DevTools and the browser console; `console.error` in `pages/BookTurf.jsx` and `pages/MyBookings.jsx`; `components/ErrorMessage.jsx` |
 | Tailwind CSS | `index.css`, class names in every component |

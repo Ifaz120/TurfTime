@@ -12,6 +12,7 @@ import {
   formatTimeRange,
   getBookingStart,
   getCancellationCutoff,
+  ROLES,
 } from '@turftime/shared'
 
 // Why a Booking can or can't be cancelled, in Chattogram time (ADR-0001)
@@ -23,6 +24,13 @@ function getCancelNote(booking, now) {
   return untilStart > 0
     ? `Cancellation closed: starts in ${formatDuration(untilStart)}`
     : 'Cancellation closed: already started'
+}
+
+// Who cancelled a cancelled Booking; an Admin always gives the Player a reason.
+// Before Admin Cancellations existed only Players could cancel, so no cancelledBy means them.
+function describeCancellation(booking) {
+  if (booking.cancelledBy === ROLES.admin) return `Cancelled by TurfTime: ${booking.cancellationReason}`
+  return 'Cancelled by you'
 }
 
 export default function BookingCard({ booking, now, onCancel }) {
@@ -43,6 +51,12 @@ export default function BookingCard({ booking, now, onCancel }) {
             {isCancelled ? 'Cancelled' : 'Confirmed'}
           </Badge>
         </div>
+
+        {isCancelled && (
+          <p className="rounded-2xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            {describeCancellation(booking)}
+          </p>
+        )}
 
         <ul className="space-y-1.5 text-sm">
           <li className="flex items-center gap-2">

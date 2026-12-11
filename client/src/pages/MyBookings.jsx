@@ -1,5 +1,5 @@
 import { CalendarX, Loader2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import BookingCard from '@/components/BookingCard'
@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/context/AuthContext'
 import { formatDate, formatTimeRange, hasBookingEnded } from '@turftime/shared'
 import { apiFetch } from '@/lib/api'
+import { useAuthedApi } from '@/lib/useApi'
 import { useSignInAgain } from '@/lib/useSignInAgain'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { useNow } from '@/lib/useNow'
@@ -33,46 +34,11 @@ export default function MyBookings() {
   const signInAgain = useSignInAgain()
   const now = useNow()
 
-  const [bookings, setBookings] = useState(null)
-  const [loadFailed, setLoadFailed] = useState(false)
-  const [refreshCount, setRefreshCount] = useState(0)
+  // Loaded when the page opens, after a cancel, and when the window regains focus
+  const { data, error: loadError, refresh } = useAuthedApi('/api/bookings/mine')
+  const bookings = data?.bookings ?? null
   const [bookingToCancel, setBookingToCancel] = useState(null)
   const [cancelling, setCancelling] = useState(false)
-
-  const refresh = () => setRefreshCount((count) => count + 1)
-
-  // Loaded when the page opens, after a cancel, and when the window regains focus
-  useEffect(() => {
-    let ignore = false
-    getIdToken()
-      .then((token) => apiFetch('/api/bookings/mine', { token }))
-      .then(
-        (data) => {
-          if (ignore) return
-          setBookings(data.bookings)
-          setLoadFailed(false)
-        },
-        (error) => {
-          if (ignore) return
-          if (error.status === 401) {
-            toast.error(error.message)
-            signInAgain()
-            return
-          }
-          console.error('Could not load bookings:', error)
-          setLoadFailed(true)
-          toast.error(error.message)
-        },
-      )
-    return () => {
-      ignore = true
-    }
-  }, [getIdToken, signInAgain, refreshCount])
-
-  useEffect(() => {
-    window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
-  }, [])
 
   async function handleCancel() {
     setCancelling(true)
@@ -123,7 +89,7 @@ export default function MyBookings() {
   ]
 
   function renderContent() {
-    if (loadFailed) {
+    if (loadError) {
       return (
         <Alert variant="destructive">
           <AlertTitle>Bookings could not be loaded</AlertTitle>
