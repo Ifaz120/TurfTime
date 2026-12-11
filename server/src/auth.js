@@ -1,4 +1,5 @@
-import { HttpError } from './errors.js'
+import { ROLE_LABELS, ROLES } from '@turftime/shared'
+import { forbidden, HttpError } from './errors.js'
 
 function unauthenticated() {
   return new HttpError(401, 'UNAUTHENTICATED', 'Please sign in again to continue.')
@@ -18,10 +19,28 @@ export function requireAuth({ verifyToken, User }) {
     } catch {
       throw unauthenticated()
     }
-    const user = { uid: claims.uid, email: claims.email ?? '', name: claims.name ?? '' }
-    // Created on the first request only; later requests leave the document alone
-    await User.updateOne({ uid: user.uid }, { $setOnInsert: user }, { upsert: true })
-    req.user = user
+    const fromToken = { uid: claims.uid, email: claims.email ?? '', name: claims.name ?? '' }
+    // Created on the first request only; later requests leave the document alone.
+    // Read back on every request, so a role change applies to the very next one (ADR-0005).
+    const user = await User.findOneAndUpdate(
+      { uid: fromToken.uid },
+      { $setOnInsert: fromToken },
+      { upsert: true, new: true, lean: true },
+    )
+    // Documents made before roles existed have none: they are Players
+    req.user = { uid: user.uid, email: user.email, name: user.name, role: user.role ?? ROLES.player }
+    next()
+  }
+}
+
+// Lets through only callers whose role is one of `roles`; use after requireAuth.
+// The error names the roles needed, so it stays right when more roles are added:
+// requireRole('admin') refuses with 403 NOT_ADMIN, "Only TurfTime Admins can do this."
+export function requireRole(...roles) {
+  const code = `NOT_${roles.join('_OR_').toUpperCase()}`
+  const message = `Only TurfTime ${roles.map((role) => ROLE_LABELS[role]).join(' or ')} can do this.`
+  return (req, _res, next) => {
+    if (!roles.includes(req.user.role)) throw forbidden(code, message)
     next()
   }
 }

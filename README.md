@@ -114,6 +114,8 @@ All from the repo root:
 | --- | --- |
 | `npm test` | The shared module's tests (run in New York time, to prove nothing depends on the host's timezone) and the API tests. The API tests start a throwaway MongoDB replica set, downloaded on the first run. |
 | `npm run lint` | Lints the client |
+| `npm run make-admin -- someone@example.com` | Makes that person an Admin. They must have signed in once. Takes effect on their next request |
+| `npm run remove-admin -- someone@example.com` | Takes Admin away again |
 | `npm run build` | Builds the client |
 
 ## Deploying
@@ -192,7 +194,9 @@ server/
     errors.js         the { error: { code, message } } responses
     live.js           Server-Sent Events for the live slot grid
     models.js         Mongoose models: Turf, Booking, Slot, User
-    routes/           turfs.js (Turfs, availability), bookings.js (book, My Bookings, cancel)
+    roles.js          makeAdmin / removeAdmin, used by the make-admin and remove-admin scripts
+    routes/           turfs.js (Turfs, availability), bookings.js (book, My Bookings, cancel),
+                      me.js (who am I), admin.js (everything behind the Admin role)
     seed.js           npm run seed, using seedTurfs.js and the data in starterTurfs.js
   test/               Vitest + Supertest tests against createApp
   .env.example        the server's environment variables
@@ -217,8 +221,12 @@ as-is; a 400 for a Booking also has `fields`, a message per invalid field.
 | `POST /api/bookings` | signed in | Books 1–3 hours. The server sets the price. 400 with field messages, or 409 `SLOT_TAKEN` |
 | `GET /api/bookings/mine` | signed in | Your own Bookings |
 | `POST /api/bookings/:id/cancel` | signed in | Cancels before the cutoff. 403 `CANCELLATION_CLOSED` from 6 hours before Start, 409 `ALREADY_CANCELLED`, 404 for anyone else's Booking |
+| `GET /api/me` | signed in | Your uid, email, name and role (`player` or `admin`) |
 
 Signed-in requests send the Firebase ID token as `Authorization: Bearer <token>`.
+Everything under `/api/admin` also needs the Admin role, checked on every request: 403 `NOT_ADMIN`
+otherwise. To make the first Admin against the live database, run `npm run make-admin` on your own
+computer with `server/.env` pointing at Atlas.
 
 ## Data
 
@@ -233,7 +241,7 @@ MongoDB collections:
 - `slots`: one document per taken hour (`turfId`, `date`, `hour`, `kind`, `bookingId`, `userId`),
   with a unique index on `turfId` + `date` + `hour`. A Booking and its Slots are saved in one
   transaction, so a taken hour makes the whole Booking fail.
-- `users`: `uid`, `email`, `name`, `role` (`player` for everyone for now).
+- `users`: `uid`, `email`, `name`, `role` (`player`, or `admin` set by `npm run make-admin`).
 
 ## Requirements and where they are met
 

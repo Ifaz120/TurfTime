@@ -371,7 +371,8 @@ say "Asking $RENDER_URL/api/turfs. A sleeping free service can take up to a minu
 api_ok=false
 for attempt in 1 2 3; do
   if body=$(curl -fsS --max-time 70 "$RENDER_URL/api/turfs" 2>/dev/null); then
-    count=$(printf '%s' "$body" | grep -o '"id":' | wc -l | tr -d ' ')
+    # grep finds nothing when there are no Turfs; that must not stop the wizard
+    count=$(printf '%s' "$body" | { grep -o '"id":' || true; } | wc -l | tr -d ' ')
     printf '  %s✓ the API answers with %s Turf(s)%s\n' "$GREEN" "$count" "$RESET"
     [[ "$count" -gt 0 ]] || warn "No Turfs yet: run npm run seed (stage 3)."
     api_ok=true

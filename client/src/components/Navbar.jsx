@@ -1,3 +1,4 @@
+import { isAdmin } from '@turftime/shared'
 import { CalendarCheck, LogOut } from 'lucide-react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -15,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/context/AuthContext'
+import { useMe } from '@/lib/useMe'
 import { cn } from '@/lib/utils'
 
 const links = [
@@ -34,6 +36,7 @@ function navClass({ isActive }) {
 
 export default function Navbar({ theme, onToggleTheme }) {
   const { user, loading, logout } = useAuth()
+  const { me } = useMe()
   const navigate = useNavigate()
 
   async function handleLogout() {
@@ -90,7 +93,10 @@ export default function Navbar({ theme, onToggleTheme }) {
     )
   }
 
-  const navLinks = links.map((link) => (
+  // Shown only to Admins; the server still checks the role on every Admin request
+  const visibleLinks = isAdmin(me) ? [...links, { to: '/admin', label: 'Admin' }] : links
+
+  const navLinks = visibleLinks.map((link) => (
     <NavLink key={link.to} to={link.to} end={link.to === '/'} className={navClass}>
       {link.label}
     </NavLink>

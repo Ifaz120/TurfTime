@@ -9,7 +9,9 @@
     "dev": "node --watch-path=src --watch-path=../shared/src src/index.js",
     "start": "node src/index.js",
     "seed": "node src/seed.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "make-admin": "node src/make-admin.js",
+    "remove-admin": "node src/remove-admin.js"
   },
   "dependencies": {
     "@turftime/shared": "*",

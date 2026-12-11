@@ -12,7 +12,9 @@
     "build": "npm run build -w client",
     "lint": "npm run lint -w client",
     "test": "npm test --workspaces --if-present",
-    "seed": "npm run seed -w server"
+    "seed": "npm run seed -w server",
+    "make-admin": "npm run make-admin -w server --",
+    "remove-admin": "npm run remove-admin -w server --"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

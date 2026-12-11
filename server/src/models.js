@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { getCancellationCutoff, SPORTS } from '@turftime/shared'
+import { getCancellationCutoff, ROLE_NAMES, ROLES, SPORTS } from '@turftime/shared'
 
 // Sends `id` instead of Mongo's `_id` and `__v`
 function toClientJSON(schema) {
@@ -62,7 +62,7 @@ const userSchema = new mongoose.Schema({
   uid: { type: String, required: true, unique: true },
   email: { type: String, default: '' },
   name: { type: String, default: '' },
-  role: { type: String, enum: ['player', 'admin'], default: 'player' },
+  role: { type: String, enum: ROLE_NAMES, default: ROLES.player },
 })
 
 // One document per taken hour. The unique index is what stops double booking (ADR-0004).

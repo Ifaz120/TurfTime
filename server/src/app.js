@@ -3,7 +3,9 @@ import express from 'express'
 import { errorHandler, notFound } from './errors.js'
 import { createAvailabilityHub } from './live.js'
 import { getModels } from './models.js'
+import { adminRouter } from './routes/admin.js'
 import { bookingsRouter } from './routes/bookings.js'
+import { meRouter } from './routes/me.js'
 import { turfsRouter } from './routes/turfs.js'
 
 // Builds the API. Dependencies are injected so tests can replace them:
@@ -21,6 +23,8 @@ export function createApp({ connection, verifyToken, now = () => new Date(), cor
 
   app.use('/api/turfs', turfsRouter({ models, now, hub }))
   app.use('/api/bookings', bookingsRouter({ models, verifyToken, now, hub }))
+  app.use('/api/me', meRouter({ models, verifyToken }))
+  app.use('/api/admin', adminRouter({ models, verifyToken }))
 
   app.use((_req, _res, next) => next(notFound('No such API endpoint.')))
   app.use(errorHandler)

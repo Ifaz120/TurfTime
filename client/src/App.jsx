@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
+import AdminRoute from '@/components/AdminRoute'
 import Layout from '@/components/Layout'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import PublicOnlyRoute from '@/components/PublicOnlyRoute'
 import { Toaster } from '@/components/ui/sonner'
+import Admin from '@/pages/Admin'
 import BookTurf from '@/pages/BookTurf'
 import Home from '@/pages/Home'
 import Login from '@/pages/Login'
@@ -48,6 +50,16 @@ export default function App() {
             }
           />
           <Route path="/rules" element={<Rules />} />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute>
+                <AdminRoute>
+                  <Admin />
+                </AdminRoute>
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/login"
             element={
