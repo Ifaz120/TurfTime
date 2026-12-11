@@ -4,6 +4,7 @@ const items = [
   { label: 'Open', color: 'bg-emerald-200 ring-emerald-600/60 dark:bg-emerald-500/30' },
   { label: 'Selected', color: 'bg-primary ring-primary' },
   { label: 'Booked', color: 'bg-red-300 ring-red-600/50 dark:bg-red-500/50' },
+  { label: 'Unavailable', color: 'bg-zinc-300 ring-zinc-500/50 dark:bg-zinc-600' },
   { label: 'Past', color: 'bg-muted ring-input' },
 ]
 

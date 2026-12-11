@@ -2,8 +2,9 @@ import { CLOSING_HOUR, MAX_BOOKING_HOURS, MIN_BOOKING_HOURS, OPENING_HOUR } from
 import { formatHour, formatTimeRange } from './format.js'
 import { isPastSlot } from './time.js'
 
-// Returns '' if the range can be booked, otherwise the reason
-export function getRangeProblem({ date, startHour, hours, bookedHours = [], now = new Date() }) {
+// Returns '' if the range can be booked, otherwise the reason.
+// Unavailable hours are the Blocked ones, as Players see them.
+export function getRangeProblem({ date, startHour, hours, bookedHours = [], unavailableHours = [], now = new Date() }) {
   if (!Number.isInteger(hours) || hours < MIN_BOOKING_HOURS || hours > MAX_BOOKING_HOURS) {
     return `Book between ${MIN_BOOKING_HOURS} and ${MAX_BOOKING_HOURS} hours.`
   }
@@ -19,6 +20,9 @@ export function getRangeProblem({ date, startHour, hours, bookedHours = [], now 
     }
     if (bookedHours.includes(hour)) {
       return `${formatTimeRange(hour, 1)} is already booked.`
+    }
+    if (unavailableHours.includes(hour)) {
+      return `${formatTimeRange(hour, 1)} is unavailable.`
     }
   }
   return ''

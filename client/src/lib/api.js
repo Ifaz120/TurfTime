@@ -35,6 +35,9 @@ export async function apiFetch(path, { method = 'GET', body, token } = {}) {
     throw new ApiError(0, 'NETWORK', 'Could not reach TurfTime. Check your connection and try again.')
   }
 
+  // Done, with nothing to send back (like removing a Block)
+  if (response.status === 204) return null
+
   const payload = await response.json().catch(() => null)
   if (response.ok && payload === null) {
     // Usually VITE_API_URL points somewhere that isn't the TurfTime API

@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { DAYS_TO_SHOW, isWithinBookingWindow } from '@turftime/shared'
 import { badRequest, notFound } from '../errors.js'
 import { streamAvailability } from '../live.js'
+import { SLOT_KINDS } from '../models.js'
 
 export function turfsRouter({ models: { Turf, Slot }, now, hub }) {
   const router = Router()
@@ -32,14 +33,16 @@ export function turfsRouter({ models: { Turf, Slot }, now, hub }) {
     return { turfId, date }
   }
 
-  // Taken hours only: no Booking or user data leaves this endpoint
+  // Booked and Unavailable (Blocked) hours only: no Booking, Block, reason or user data
+  // leaves this endpoint
   router.get('/:turfId/availability', async (req, res) => {
     const { turfId, date } = await readAvailabilityQuery(req)
-    const slots = await Slot.find({ turfId, date }, { hour: 1 }).sort({ hour: 1 })
-    res.json({ turfId, date, takenHours: slots.map((slot) => slot.hour) })
+    const slots = await Slot.find({ turfId, date }, { hour: 1, kind: 1 }).sort({ hour: 1 })
+    const hoursOf = (kind) => slots.filter((slot) => slot.kind === kind).map((slot) => slot.hour)
+    res.json({ turfId, date, bookedHours: hoursOf(SLOT_KINDS.booking), unavailableHours: hoursOf(SLOT_KINDS.block) })
   })
 
-  // Sends an "availability" event whenever the taken hours change; the client then refetches
+  // Sends an "availability" event whenever the booked or Unavailable hours change; the client then refetches
   router.get('/:turfId/availability/stream', async (req, res) => {
     streamAvailability(req, res, hub, await readAvailabilityQuery(req))
   })

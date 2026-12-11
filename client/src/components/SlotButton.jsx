@@ -1,4 +1,4 @@
-// One hourly slot. Props: hour, status ('open' | 'booked' | 'past'), selected, onClick
+// One hourly slot. Props: hour, status ('open' | 'booked' | 'unavailable' | 'past'), selected, onClick
 import { Zap } from 'lucide-react'
 import { formatHour, isPeakHour } from '@turftime/shared'
 import { cn } from '@/lib/utils'
@@ -7,10 +7,12 @@ const statusStyles = {
   open: 'border-emerald-600/30 bg-emerald-50 text-emerald-900 hover:border-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-200',
   booked:
     'border-red-600/20 bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300',
+  // Blocked by an Admin: grey like Past, but not faded, since the hour is still to come
+  unavailable: 'border-transparent bg-zinc-200 text-zinc-600 dark:bg-zinc-700/60 dark:text-zinc-300',
   past: 'border-transparent bg-muted text-muted-foreground opacity-60',
 }
 
-const statusLabels = { open: 'Open', booked: 'Booked', past: 'Past' }
+const statusLabels = { open: 'Open', booked: 'Booked', unavailable: 'Unavailable', past: 'Past' }
 
 export default function SlotButton({ hour, status, selected, onClick }) {
   const isOpen = status === 'open'

@@ -26,7 +26,7 @@ describe('GET /api/turfs/:turfId/availability', () => {
     const response = await request(app).get(`/api/turfs/agrabad-arena/availability?date=${TODAY}`)
 
     expect(response.status).toBe(200)
-    expect(response.body).toEqual({ turfId: 'agrabad-arena', date: TODAY, takenHours: [] })
+    expect(response.body).toEqual({ turfId: 'agrabad-arena', date: TODAY, bookedHours: [], unavailableHours: [] })
   })
 
   it.each([

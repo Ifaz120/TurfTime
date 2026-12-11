@@ -64,10 +64,20 @@ export function isPastSlot(dateString, hour, now = new Date()) {
   return getChattogramInstant(dateString, hour + 1) <= now
 }
 
+// Midnight UTC on a YYYY-MM-DD date, in milliseconds, for counting whole days
+function toUtcMidnight(dateString, plusDays = 0) {
+  const [year, month, day] = dateString.split('-').map(Number)
+  return Date.UTC(year, month - 1, day + plusDays)
+}
+
 // Adds whole days to a YYYY-MM-DD date
 export function addDays(dateString, days) {
-  const [year, month, day] = dateString.split('-').map(Number)
-  return toDateString(new Date(Date.UTC(year, month - 1, day + days)))
+  return toDateString(new Date(toUtcMidnight(dateString, days)))
+}
+
+// The number of days from one YYYY-MM-DD date to another, counting both
+export function countDays(fromDate, toDate) {
+  return Math.round((toUtcMidnight(toDate) - toUtcMidnight(fromDate)) / (24 * HOUR_MS)) + 1
 }
 
 // True only for a real calendar date written as YYYY-MM-DD

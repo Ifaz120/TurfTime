@@ -194,17 +194,18 @@ server/
     auth.js           sign-in middleware: checks the token and creates the user document
     errors.js         the { error: { code, message } } responses
     live.js           Server-Sent Events for the live slot grid
-    models.js         Mongoose models: Turf, Booking, Slot, User
+    models.js         Mongoose models: Turf, Booking, Block, Slot, User
     roles.js          makeAdmin / removeAdmin, used by the make-admin and remove-admin scripts
     cancellation.js   cancelBooking: the one Cancellation (transaction and live update), for Players and Admins
     routes/           turfs.js (Turfs, availability), bookings.js (book, My Bookings, cancel),
                       me.js (who am I), admin.js (the Admin gate, with one router per
-                      resource behind it: adminBookings.js, adminTurfs.js)
+                      resource behind it: adminBookings.js, adminTurfs.js, adminBlocks.js,
+                      adminStats.js)
     seed.js           npm run seed, using seedTurfs.js and the data in starterTurfs.js
   test/               Vitest + Supertest tests against createApp
   .env.example        the server's environment variables
 shared/
-  src/                Chattogram time, cutoff, pricing, range checks, booking-detail validation, formatting
+  src/                Chattogram time, cutoff, pricing, range checks, Block rules, booking-detail validation, formatting
   test/               Vitest tests, run in New York time
 scripts/
   setup-production.sh the deployment setup wizard
@@ -213,15 +214,16 @@ scripts/
 ## API
 
 Errors always have the shape `{ "error": { "code", "message" } }`, with a message the app shows
-as-is; a 400 for a Booking also has `fields`, a message per invalid field.
+as-is; a 400 for a Booking also has `fields`, a message per invalid field. A 409 may carry more,
+like the clashing `hours` of `SLOTS_TAKEN`.
 
 | Endpoint | Who | What |
 | --- | --- | --- |
 | `GET /api/turfs` | anyone | The active Turfs |
 | `GET /api/turfs/:turfId` | anyone | One Turf, or 404 |
-| `GET /api/turfs/:turfId/availability?date=YYYY-MM-DD` | anyone | The taken hours for that date; no Player data. 400 outside the 7-day window |
-| `GET /api/turfs/:turfId/availability/stream?date=YYYY-MM-DD` | anyone | Server-Sent Events: an `availability` event whenever a Booking or Cancellation changes the taken hours |
-| `POST /api/bookings` | signed in | Books 1–3 hours. The server sets the price. 400 with field messages, or 409 `SLOT_TAKEN` |
+| `GET /api/turfs/:turfId/availability?date=YYYY-MM-DD` | anyone | `bookedHours` and `unavailableHours` (Blocked) for that date; no Player data, Block reasons or ids. 400 outside the 7-day window |
+| `GET /api/turfs/:turfId/availability/stream?date=YYYY-MM-DD` | anyone | Server-Sent Events: an `availability` event whenever a Booking, Cancellation or Block changes those hours |
+| `POST /api/bookings` | signed in | Books 1–3 hours. The server sets the price. 400 with field messages, or 409 `SLOT_TAKEN` (the message says whether someone booked it or it's unavailable) |
 | `GET /api/bookings/mine` | signed in | Your own Bookings |
 | `POST /api/bookings/:id/cancel` | signed in | Cancels before the cutoff. 403 `CANCELLATION_CLOSED` from 6 hours before Start, 409 `ALREADY_CANCELLED`, 404 for anyone else's Booking |
 | `GET /api/me` | signed in | Your uid, email, name and role (`player` or `admin`) |
@@ -230,6 +232,10 @@ as-is; a 400 for a Booking also has `fields`, a message per invalid field.
 | `GET /api/admin/turfs` | Admin | Every Turf, deactivated ones too |
 | `POST /api/admin/turfs` | Admin | Adds a Turf. Its id is made from the name and never changes. 400 `INVALID_TURF` with a message per field, 409 `TURF_EXISTS` if the id is taken |
 | `PATCH /api/admin/turfs/:id` | Admin | Edits any detail except the id; `{ active: false }` deactivates and `{ active: true }` reactivates. Existing Bookings keep their price and Turf name. 400 `INVALID_TURF` per field, 404 for an unknown Turf. There is no delete |
+| `GET /api/admin/blocks?date=YYYY-MM-DD&turfId=` | Admin | The Blocks on a date, with reasons, sorted by Turf id then start hour. `turfId` is optional. 400 `INVALID_DATE` |
+| `POST /api/admin/blocks` | Admin | Takes hours off sale: `{ turfId, date, startHour, hours, reason }`, or `{ turfId, date, wholeDay: true, reason }` for opening (or, today, the next hour) to midnight. Any date from today on, only hours that haven't started, so a new Block can always be removed; reason up to 200 characters. 400 `INVALID_BLOCK` per field, 409 `SLOTS_TAKEN` with the clashing `hours`, booked or Blocked |
+| `DELETE /api/admin/blocks/:id` | Admin | Removes a Block before its first hour begins, freeing its hours: 204. 403 `BLOCK_STARTED` after, 404 for an unknown Block |
+| `GET /api/admin/stats?from=YYYY-MM-DD&to=YYYY-MM-DD` | Admin | Totals per Turf from `from` to `to` (both counted, at most 366 days), worked out with MongoDB aggregation: `bookings`, `bookedHours` and `expectedRevenue` (cancelled Bookings left out), `blockedHours`, `openHours` (18 a day, less Blocked hours) and `occupancy` (booked ÷ open hours, `null` with no open hours). Lists active Turfs and Deactivated ones with Bookings (not cancelled) in the range, marked by `active`, plus a `total` that sums them; its `occupancy` is all booked hours over all open hours. Every listed Turf counts as open the whole range. 400 `INVALID_RANGE` |
 
 Signed-in requests send the Firebase ID token as `Authorization: Bearer <token>`.
 Everything under `/api/admin` also needs the Admin role, checked on every request: 403 `NOT_ADMIN`
@@ -248,9 +254,12 @@ MongoDB collections:
   `status` (`confirmed` or `cancelled`), `cancelledBy` (`player` or `admin`), `cancelledAt`,
   `cancellationReason` (Admin Cancellations only), `createdAt`.
   Cancelled Bookings are kept as history.
-- `slots`: one document per taken hour (`turfId`, `date`, `hour`, `kind`, `bookingId`, `userId`),
-  with a unique index on `turfId` + `date` + `hour`. A Booking and its Slots are saved in one
-  transaction, so a taken hour makes the whole Booking fail.
+- `blocks`: `turfId`, `date`, `startHour`, `hours`, `reason`, `createdBy` (the Admin's uid),
+  `createdAt`. Removing a Block deletes it; Blocks that have started stay.
+- `slots`: one document per taken hour (`turfId`, `date`, `hour`, `kind` (`booking` or `block`),
+  `bookingId` and `userId`, or `blockId`), with a unique index on `turfId` + `date` + `hour`. A
+  Booking or Block and its Slots are saved in one transaction, so a taken hour makes the whole of
+  it fail.
 - `users`: `uid`, `email`, `name`, `role` (`player`, or `admin` set by `npm run make-admin`).
 
 ## Requirements and where they are met

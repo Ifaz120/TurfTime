@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react'
 import { apiFetch, apiUrl } from '@/lib/api'
 
-// The taken hours for a Turf and date, kept live: the server sends an event over
-// Server-Sent Events whenever they change, and the hours are fetched again.
-// Returns { takenHours, error, loading }.
+// The booked and Unavailable (Blocked) hours for a Turf and date, kept live: the server
+// sends an event over Server-Sent Events whenever they change, and the hours are fetched again.
+// Returns { bookedHours, unavailableHours, error, loading }.
+const NO_HOURS = { bookedHours: [], unavailableHours: [] }
+
 export function useAvailability(turfId, date) {
   const key = `${turfId}|${date}`
-  const [result, setResult] = useState({ key: null, takenHours: [], error: null })
+  const [result, setResult] = useState({ key: null, hours: NO_HOURS, error: null })
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
     let ignore = false
     const query = `/api/turfs/${encodeURIComponent(turfId)}/availability?date=${date}`
     apiFetch(query).then(
-      (data) => !ignore && setResult({ key, takenHours: data.takenHours, error: null }),
-      (error) => !ignore && setResult({ key, takenHours: [], error }),
+      (data) => !ignore && setResult({ key, hours: data, error: null }),
+      (error) => !ignore && setResult({ key, hours: NO_HOURS, error }),
     )
     return () => {
       ignore = true
@@ -39,7 +41,8 @@ export function useAvailability(turfId, date) {
 
   const current = result.key === key
   return {
-    takenHours: current ? result.takenHours : [],
+    bookedHours: current ? result.hours.bookedHours : [],
+    unavailableHours: current ? result.hours.unavailableHours : [],
     error: current ? result.error : null,
     loading: !current,
   }

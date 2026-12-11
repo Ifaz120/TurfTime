@@ -1,5 +1,6 @@
 // The Admin's day schedule: every Booking on one date across all Turfs, or one Turf,
 // cancelled ones included, with what's needed to contact or check in a team.
+// The day's Blocks sit beside them.
 import {
   addDays,
   formatDate,
@@ -11,6 +12,7 @@ import {
 } from '@turftime/shared'
 import { CalendarX, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
+import BlocksPanel from '@/components/admin/BlocksPanel'
 import CancelBookingDialog from '@/components/admin/CancelBookingDialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -177,6 +179,8 @@ export default function BookingsSection() {
         </Button>
       </div>
       <h2 className="text-lg font-bold">{formatDate(date)}</h2>
+      <BlocksPanel date={date} turfId={turfId === ALL_TURFS ? null : turfId} turfs={turfs ?? null} />
+      <h3 className="font-semibold">Bookings</h3>
       {renderList()}
       <CancelBookingDialog
         booking={bookingToCancel}

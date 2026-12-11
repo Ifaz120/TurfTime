@@ -72,7 +72,7 @@ describe('POST /api/bookings/:id/cancel', () => {
     expect(mine.body.bookings.map((b) => b.status)).toEqual(['cancelled'])
 
     const availability = await request(app).get(`/api/turfs/agrabad-arena/availability?date=${TOMORROW}`)
-    expect(availability.body.takenHours).toEqual([])
+    expect(availability.body.bookedHours).toEqual([])
 
     expect((await book(players.karim)).status).toBe(201)
   })
@@ -98,7 +98,7 @@ describe('after the Cancellation cutoff', () => {
     // Checked on the booked date's grid; the clock may be past it, so look before moving it
     clock = BOOKED_AT
     const availability = await request(app).get(`/api/turfs/agrabad-arena/availability?date=${TOMORROW}`)
-    expect(availability.body.takenHours).toEqual([17, 18])
+    expect(availability.body.bookedHours).toEqual([17, 18])
   })
 })
 
@@ -140,6 +140,6 @@ describe('refused Cancellations', () => {
     expect((await cancel(players.rahim, first.id)).status).toBe(409)
 
     const availability = await request(app).get(`/api/turfs/agrabad-arena/availability?date=${TOMORROW}`)
-    expect(availability.body.takenHours).toEqual([17, 18])
+    expect(availability.body.bookedHours).toEqual([17, 18])
   })
 })

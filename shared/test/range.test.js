@@ -36,6 +36,10 @@ describe('getRangeProblem', () => {
     )
   })
 
+  it('refuses a range that includes an Unavailable hour', () => {
+    expect(getRangeProblem({ ...base, unavailableHours: [17] })).toBe('5:00 PM – 6:00 PM is unavailable.')
+  })
+
   it('refuses fewer than 1 or more than 3 hours', () => {
     expect(getRangeProblem({ ...base, hours: 0 })).toBe('Book between 1 and 3 hours.')
     expect(getRangeProblem({ ...base, hours: 4 })).toBe('Book between 1 and 3 hours.')

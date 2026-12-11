@@ -1,15 +1,15 @@
-import { ChartColumn } from 'lucide-react'
 import BookingsSection from '@/components/admin/BookingsSection'
+import TotalsSection from '@/components/admin/TotalsSection'
 import TurfsSection from '@/components/admin/TurfsSection'
 import PageWrapper from '@/components/PageWrapper'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 
-// The Admin dashboard. Blocks (#15) will join the Bookings tab; Totals (#16) is still to come.
+// The Admin dashboard. The Bookings tab holds the day's Blocks too.
 const sections = [
   { value: 'bookings', label: 'Bookings', content: <BookingsSection /> },
   { value: 'turfs', label: 'Turfs', content: <TurfsSection /> },
-  { value: 'totals', label: 'Totals', icon: ChartColumn, text: 'Bookings, Expected revenue and Occupancy per Turf.' },
+  { value: 'totals', label: 'Totals', content: <TotalsSection /> },
 ]
 
 export default function Admin() {
@@ -25,15 +25,9 @@ export default function Admin() {
             </TabsTrigger>
           ))}
         </TabsList>
-        {sections.map(({ value, content, icon: Icon, text }) => (
+        {sections.map(({ value, content }) => (
           <TabsContent key={value} value={value}>
-            {content ?? (
-              <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed px-6 py-14 text-center">
-                <Icon className="size-10 text-muted-foreground" aria-hidden="true" />
-                <p className="max-w-xs text-muted-foreground">{text}</p>
-                <p className="text-sm font-semibold">Coming soon</p>
-              </div>
-            )}
+            {content}
           </TabsContent>
         ))}
       </Tabs>

@@ -88,16 +88,17 @@ function BookingScreen({ turf }) {
   const availability = useAvailability(turf.id, selectedDate)
   const { loading } = availability
   const loadFailed = Boolean(availability.error)
-  const bookedHours = availability.takenHours
+  const { bookedHours, unavailableHours } = availability
 
   const rangeProblem =
     startHour === null || loading || submitting
       ? ''
-      : getRangeProblem({ date: selectedDate, startHour, hours, bookedHours, now })
+      : getRangeProblem({ date: selectedDate, startHour, hours, bookedHours, unavailableHours, now })
 
   function getStatus(hour) {
     if (isPastSlot(selectedDate, hour, now)) return 'past'
-    return bookedHours.includes(hour) ? 'booked' : 'open'
+    if (bookedHours.includes(hour)) return 'booked'
+    return unavailableHours.includes(hour) ? 'unavailable' : 'open'
   }
 
   function handleDateChange(date) {
@@ -162,7 +163,8 @@ function BookingScreen({ turf }) {
 
   async function handleBookingError(error) {
     if (error.code === 'SLOT_TAKEN') {
-      toast.error('Someone just booked that time. Please pick another slot.')
+      // The server says whether someone booked it or it's Unavailable
+      toast.error(error.message)
       setStartHour(null)
     } else if (error.status === 401) {
       toast.error(error.message)

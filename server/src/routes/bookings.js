@@ -10,9 +10,8 @@ import {
 } from '@turftime/shared'
 import { requireAuth } from '../auth.js'
 import { cancelBooking } from '../cancellation.js'
-import { badRequest, conflict } from '../errors.js'
-
-const DUPLICATE_KEY = 11000
+import { badRequest, conflict, isDuplicateKey } from '../errors.js'
+import { SLOT_KINDS } from '../models.js'
 
 function invalid(fields) {
   return badRequest('INVALID_BOOKING', Object.values(fields)[0], fields)
@@ -35,7 +34,7 @@ export function bookingsRouter({ models, verifyToken, now, hub }) {
 
     // The Booking and its Slots are saved together or not at all. If another
     // Booking holds any of the hours, the unique Slot index rolls it all back.
-    const booking = await saveBooking(async (session) => {
+    const booking = await saveBooking({ turfId, date, startHour, hours }, async (session) => {
       const [created] = await Booking.create(
         [
           {
@@ -60,7 +59,7 @@ export function bookingsRouter({ models, verifyToken, now, hub }) {
         turfId,
         date,
         hour: startHour + index,
-        kind: 'booking',
+        kind: SLOT_KINDS.booking,
         bookingId: created._id,
         userId: req.user.uid,
       }))
@@ -105,14 +104,24 @@ export function bookingsRouter({ models, verifyToken, now, hub }) {
     return turf
   }
 
-  async function saveBooking(work) {
+  async function saveBooking({ turfId, date, startHour, hours }, work) {
     try {
       return await Booking.db.transaction(work)
     } catch (error) {
-      if (error.code === DUPLICATE_KEY) {
-        throw conflict('SLOT_TAKEN', 'Someone just booked that time. Please pick another slot.')
-      }
-      throw error
+      if (!isDuplicateKey(error)) throw error
+      // A Blocked hour is Unavailable to Players: say so, without saying why
+      const blocked = await Slot.exists({
+        turfId,
+        date,
+        hour: { $gte: startHour, $lt: startHour + hours },
+        kind: SLOT_KINDS.block,
+      })
+      throw conflict(
+        'SLOT_TAKEN',
+        blocked
+          ? 'That time is unavailable. Please pick another slot.'
+          : 'Someone just booked that time. Please pick another slot.',
+      )
     }
   }
 

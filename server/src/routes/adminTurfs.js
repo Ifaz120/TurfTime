@@ -1,8 +1,6 @@
 import { Router } from 'express'
 import { makeTurfId, TURF_FIELDS, validateTurfDetails } from '@turftime/shared'
-import { badRequest, conflict, notFound } from '../errors.js'
-
-const DUPLICATE_KEY = 11000
+import { badRequest, conflict, isDuplicateKey, notFound } from '../errors.js'
 
 function trim(value) {
   return typeof value === 'string' ? value.trim() : value
@@ -42,7 +40,7 @@ export function adminTurfsRouter({ models }) {
       const turf = await Turf.create({ ...details, _id: makeTurfId(details.name), active: true })
       res.status(201).json({ turf })
     } catch (error) {
-      if (error.code === DUPLICATE_KEY) {
+      if (isDuplicateKey(error)) {
         throw conflict('TURF_EXISTS', 'Another Turf already has the id this name makes. Change the name a little.')
       }
       throw error

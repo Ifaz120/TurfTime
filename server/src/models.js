@@ -57,6 +57,8 @@ const bookingSchema = new mongoose.Schema(
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 )
+// For the Admin's day schedule and totals, which look Bookings up by date
+bookingSchema.index({ date: 1, turfId: 1 })
 bookingSchema.set('toJSON', {
   versionKey: false,
   transform(_doc, ret) {
@@ -72,15 +74,36 @@ const userSchema = new mongoose.Schema({
   role: { type: String, enum: ROLE_NAMES, default: ROLES.player },
 })
 
+// Hours an Admin took off sale, with a reason. Each hour also has a Slot of kind 'block'.
+// Only Admins see these; Players see the hours as Unavailable, nothing more.
+const blockSchema = toClientJSON(
+  new mongoose.Schema(
+    {
+      turfId: { type: String, required: true },
+      date: { type: String, required: true }, // YYYY-MM-DD, Chattogram date
+      startHour: { type: Number, required: true },
+      hours: { type: Number, required: true },
+      reason: { type: String, required: true },
+      createdBy: { type: String, required: true }, // the Admin's uid
+    },
+    { timestamps: { createdAt: true, updatedAt: false } },
+  ),
+)
+blockSchema.index({ date: 1, turfId: 1 })
+
+// What holds a Slot: a Player's Booking or an Admin's Block
+export const SLOT_KINDS = { booking: 'booking', block: 'block' }
+
 // One document per taken hour. The unique index is what stops double booking (ADR-0004).
 // Never send these to clients: they hold user ids.
 const slotSchema = new mongoose.Schema({
   turfId: { type: String, required: true },
   date: { type: String, required: true }, // YYYY-MM-DD, Chattogram date
   hour: { type: Number, required: true },
-  kind: { type: String, enum: ['booking', 'block'], required: true },
+  kind: { type: String, enum: Object.values(SLOT_KINDS), required: true },
   bookingId: { type: mongoose.Schema.Types.ObjectId },
   userId: { type: String },
+  blockId: { type: mongoose.Schema.Types.ObjectId },
 })
 slotSchema.index({ turfId: 1, date: 1, hour: 1 }, { unique: true })
 
@@ -90,6 +113,7 @@ export function getModels(connection) {
     Turf: connection.models.Turf ?? connection.model('Turf', turfSchema, 'turfs'),
     Slot: connection.models.Slot ?? connection.model('Slot', slotSchema, 'slots'),
     Booking: connection.models.Booking ?? connection.model('Booking', bookingSchema, 'bookings'),
+    Block: connection.models.Block ?? connection.model('Block', blockSchema, 'blocks'),
     User: connection.models.User ?? connection.model('User', userSchema, 'users'),
   }
 }

@@ -99,7 +99,7 @@ describe('POST /api/bookings', () => {
 
     // Signed out, and the whole body, so any leaked id or name would fail this
     const response = await request(app).get(`/api/turfs/agrabad-arena/availability?date=${TOMORROW}`)
-    expect(response.body).toEqual({ turfId: 'agrabad-arena', date: TOMORROW, takenHours: [17, 18] })
+    expect(response.body).toEqual({ turfId: 'agrabad-arena', date: TOMORROW, bookedHours: [17, 18], unavailableHours: [] })
   })
 })
 
@@ -117,7 +117,7 @@ describe('overlapping Bookings', () => {
     expect(response.body.error.code).toBe('SLOT_TAKEN')
 
     const availability = await request(app).get(`/api/turfs/agrabad-arena/availability?date=${TOMORROW}`)
-    expect(availability.body.takenHours).toEqual([17, 18])
+    expect(availability.body.bookedHours).toEqual([17, 18])
   })
 
   it('lets exactly one of several simultaneous requests win', async () => {
@@ -142,7 +142,7 @@ describe('overlapping Bookings', () => {
     expect(responses.map((r) => r.status).sort()).toEqual([201, 409, 409, 409, 409])
     const winner = responses.find((r) => r.status === 201).body.booking
     const availability = await request(app).get(`/api/turfs/agrabad-arena/availability?date=${TOMORROW}`)
-    expect(availability.body.takenHours).toEqual(
+    expect(availability.body.bookedHours).toEqual(
       Array.from({ length: winner.hours }, (_, i) => winner.startHour + i),
     )
   })
@@ -213,6 +213,6 @@ describe('refused Bookings', () => {
       .send(validBooking({ phone: 'nope' }))
 
     const availability = await request(app).get(`/api/turfs/agrabad-arena/availability?date=${TOMORROW}`)
-    expect(availability.body.takenHours).toEqual([])
+    expect(availability.body.bookedHours).toEqual([])
   })
 })

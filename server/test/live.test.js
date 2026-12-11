@@ -172,6 +172,29 @@ describe('GET /api/turfs/:turfId/availability/stream', () => {
     await stream.close()
   })
 
+  it('sends an event when an Admin adds a Block, and again when they remove it', async () => {
+    await request(app).get('/api/me').set(authHeader(players.karim)) // signs in once
+    await makeAdmin(db.connection, players.karim.email)
+    const stream = await openStream('agrabad-arena', TOMORROW)
+    const expected = { event: 'availability', data: { turfId: 'agrabad-arena', date: TOMORROW } }
+
+    const added = await request(app)
+      .post('/api/admin/blocks')
+      .set(authHeader(players.karim))
+      .send({ turfId: 'agrabad-arena', date: TOMORROW, startHour: 9, hours: 2, reason: 'Resurfacing' })
+    expect(added.status).toBe(201)
+    await waitFor(() => stream.events.length > 0)
+    expect(stream.events).toEqual([expected])
+
+    const removed = await request(app)
+      .delete(`/api/admin/blocks/${added.body.block.id}`)
+      .set(authHeader(players.karim))
+    expect(removed.status).toBe(204)
+    await waitFor(() => stream.events.length > 1)
+    expect(stream.events).toEqual([expected, expected])
+    await stream.close()
+  })
+
   it('returns 400 for a date outside the 7-day window', async () => {
     const response = await request(app).get('/api/turfs/agrabad-arena/availability/stream?date=2026-12-30')
     expect(response.status).toBe(400)

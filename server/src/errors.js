@@ -17,18 +17,27 @@ export function forbidden(code, message) {
   return new HttpError(403, code, message)
 }
 
-export function conflict(code, message) {
-  return new HttpError(409, code, message)
+// `details` are extra fields for the client, like the hours that clashed
+export function conflict(code, message, details) {
+  const error = new HttpError(409, code, message)
+  if (details) error.details = details
+  return error
+}
+
+// MongoDB's error for a write that breaks a unique index, like a taken Slot (ADR-0004)
+export function isDuplicateKey(error) {
+  return error?.code === 11000
 }
 
 export function notFound(message = 'Not found.') {
   return new HttpError(404, 'NOT_FOUND', message)
 }
 
-// Every error leaves the API as { error: { code, message } }, plus { fields } for a 400 with field messages
+// Every error leaves the API as { error: { code, message } }, plus { fields } for a 400 with
+// field messages and any details a 409 carries
 export function errorHandler(error, _req, res, _next) {
   if (error instanceof HttpError) {
-    const body = { code: error.code, message: error.message }
+    const body = { ...error.details, code: error.code, message: error.message }
     if (error.fields) body.fields = error.fields
     res.status(error.status).json({ error: body })
     return
