@@ -1,9 +1,11 @@
-// The Admin's Turfs: every one, active or deactivated, with add, edit,
-// deactivate and reactivate. Turfs are never deleted.
+// The Turfs a person manages (every one for an Admin, their own for a Turf owner), active or
+// deactivated, with edit, deactivate and reactivate. Only an Admin adds Turfs and assigns owners.
+// Turfs are never deleted. Props: isAdmin
 import { formatTaka } from '@turftime/shared'
-import { MapPin, Plus } from 'lucide-react'
+import { MapPin, Plus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import OwnersDialog from '@/components/admin/OwnersDialog'
 import TurfFormDialog from '@/components/admin/TurfFormDialog'
 import TurfImage from '@/components/TurfImage'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -15,7 +17,7 @@ import { apiFetch } from '@/lib/api'
 import { useAuthedApi } from '@/lib/useApi'
 import { useSignInAgain } from '@/lib/useSignInAgain'
 
-export default function TurfsSection() {
+export default function TurfsSection({ isAdmin }) {
   const { getIdToken } = useAuth()
   const signInAgain = useSignInAgain()
   const { data, error, refresh } = useAuthedApi('/api/admin/turfs')
@@ -23,6 +25,7 @@ export default function TurfsSection() {
   // The form is open with { turf } to edit one, or { turf: null } to add one
   const [form, setForm] = useState(null)
   const [busyId, setBusyId] = useState(null)
+  const [ownersOf, setOwnersOf] = useState(null)
 
   async function setActive(turf, active) {
     setBusyId(turf.id)
@@ -88,6 +91,11 @@ export default function TurfsSection() {
               <Button variant="outline" size="sm" className="press" onClick={() => setForm({ turf })}>
                 Edit
               </Button>
+              {isAdmin && (
+                <Button variant="outline" size="sm" className="press" onClick={() => setOwnersOf(turf)}>
+                  <Users /> Owners
+                </Button>
+              )}
               <Button
                 variant={turf.active ? 'ghost' : 'outline'}
                 size="sm"
@@ -110,11 +118,14 @@ export default function TurfsSection() {
         <p className="max-w-prose text-sm text-muted-foreground">
           A deactivated Turf is hidden from Players and takes no new Bookings. Its existing Bookings stay valid.
         </p>
-        <Button className="press" onClick={() => setForm({ turf: null })}>
-          <Plus /> Add Turf
-        </Button>
+        {isAdmin && (
+          <Button className="press" onClick={() => setForm({ turf: null })}>
+            <Plus /> Add Turf
+          </Button>
+        )}
       </div>
       {renderList()}
+      {isAdmin && <OwnersDialog turf={ownersOf} onClose={() => setOwnersOf(null)} />}
       {form && (
         <TurfFormDialog
           key={form.turf?.id ?? 'new'}

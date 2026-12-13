@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { countDays, getStatsRangeProblem, OPEN_HOURS_PER_DAY } from '@turftime/shared'
 import { badRequest } from '../errors.js'
+import { scopeFilter } from '../scope.js'
 
 // The figures each Turf row has, which the total row adds up
 const FIGURES = ['bookings', 'bookedHours', 'expectedRevenue', 'blockedHours', 'openHours']
@@ -16,7 +17,7 @@ async function sumByTurf(Model, match, sums) {
   return new Map(rows.map(({ _id, ...figures }) => [_id, figures]))
 }
 
-// /api/admin/stats, mounted behind the Admin gate in admin.js
+// /api/admin/stats, mounted behind the dashboard gate in admin.js
 export function adminStatsRouter({ models }) {
   const { Block, Booking, Turf } = models
   const router = Router()
@@ -28,7 +29,7 @@ export function adminStatsRouter({ models }) {
     const problem = getStatsRangeProblem(from, to)
     if (problem) throw badRequest('INVALID_RANGE', problem)
 
-    const inRange = { date: { $gte: from, $lte: to } }
+    const inRange = { date: { $gte: from, $lte: to }, ...scopeFilter(req) }
     const [booked, blocked] = await Promise.all([
       sumByTurf(
         Booking,
@@ -39,7 +40,10 @@ export function adminStatsRouter({ models }) {
     ])
 
     // Active Turfs, and Deactivated ones that still had Bookings (not cancelled) in the range
-    const turfs = await Turf.find({ $or: [{ active: true }, { _id: { $in: [...booked.keys()] } }] }).sort({ name: 1 })
+    // An owner's figures cover only their own Turfs
+    const turfs = await Turf.find({
+      $and: [scopeFilter(req, undefined, '_id'), { $or: [{ active: true }, { _id: { $in: [...booked.keys()] } }] }],
+    }).sort({ name: 1 })
 
     // Every listed Turf counts as open every day of the range, as the spec's formula has it
     const days = countDays(from, to)

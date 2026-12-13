@@ -154,7 +154,7 @@ describe('POST /api/admin/bookings/:id/cancel', () => {
     const response = await adminCancel(booking.id, { reason: REASON }, players.rahim)
 
     expect(response.status).toBe(403)
-    expect(response.body.error.code).toBe('NOT_ADMIN')
+    expect(response.body.error.code).toBe('NOT_ADMIN_OR_OWNER')
   })
 
   it('shows up in the Admin list with its reason', async () => {

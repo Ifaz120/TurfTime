@@ -50,9 +50,9 @@ const bookingSchema = new mongoose.Schema(
     userId: { type: String, required: true, index: true },
     userEmail: { type: String, default: '' },
     status: { type: String, enum: ['confirmed', 'cancelled'], default: 'confirmed' },
-    cancelledBy: { type: String, enum: ['player', 'admin'] },
+    cancelledBy: { type: String, enum: [ROLES.player, ROLES.owner, ROLES.admin] },
     cancelledAt: { type: Date },
-    // Set only when an Admin cancels; shown to the Player
+    // Set only when an Admin or Turf owner cancels; shown to the Player
     cancellationReason: { type: String },
     // Set just before the Reminder email is sent, so each Booking gets at most one
     reminderSentAt: { type: Date },

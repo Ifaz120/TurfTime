@@ -1,6 +1,7 @@
-// The Admin's Reviews: every Review, filtered by Turf and by hidden or visible. An Admin can hide
-// a Review that breaks the rules (it leaves public view and the average) and unhide it.
-// Reviews are never deleted.
+// The Reviews a person can see: every Review for an Admin, those of their own Turfs for a Turf owner,
+// filtered by Turf and by hidden or visible. Only an Admin can hide a Review that breaks the rules
+// (it leaves public view and the average) and unhide it. Reviews are never deleted.
+// Props: canModerate
 import { useState } from 'react'
 import { toast } from 'sonner'
 import Stars from '@/components/Stars'
@@ -17,7 +18,7 @@ import { useSignInAgain } from '@/lib/useSignInAgain'
 
 const ALL = 'all'
 
-export default function ReviewsSection() {
+export default function ReviewsSection({ canModerate }) {
   const { getIdToken } = useAuth()
   const signInAgain = useSignInAgain()
   const [turfId, setTurfId] = useState(ALL)
@@ -73,16 +74,18 @@ export default function ReviewsSection() {
                 <span className="text-sm text-muted-foreground">on {review.turfName}</span>
                 {review.hidden && <Badge variant="destructive">Hidden</Badge>}
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant={review.hidden ? 'outline' : 'destructive'}
-                className="press"
-                disabled={busyId === review.id}
-                onClick={() => setHidden(review, !review.hidden)}
-              >
-                {review.hidden ? 'Unhide' : 'Hide'}
-              </Button>
+              {canModerate && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={review.hidden ? 'outline' : 'destructive'}
+                  className="press"
+                  disabled={busyId === review.id}
+                  onClick={() => setHidden(review, !review.hidden)}
+                >
+                  {review.hidden ? 'Unhide' : 'Hide'}
+                </Button>
+              )}
             </div>
             {review.text && <p className="text-sm whitespace-pre-line">{review.text}</p>}
           </li>

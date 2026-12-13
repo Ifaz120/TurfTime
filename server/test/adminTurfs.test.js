@@ -106,7 +106,7 @@ describe('POST /api/admin/turfs', () => {
   it('returns 403 NOT_ADMIN for a Player', async () => {
     const response = await addTurf(newTurf, players.rahim)
     expect(response.status).toBe(403)
-    expect(response.body.error.code).toBe('NOT_ADMIN')
+    expect(response.body.error.code).toBe('NOT_ADMIN_OR_OWNER')
   })
 })
 

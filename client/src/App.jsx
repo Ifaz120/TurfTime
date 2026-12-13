@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
-import AdminRoute from '@/components/AdminRoute'
+import DashboardRoute from '@/components/DashboardRoute'
 import Layout from '@/components/Layout'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import PublicOnlyRoute from '@/components/PublicOnlyRoute'
@@ -63,9 +63,9 @@ export default function App() {
             path="/admin"
             element={
               <ProtectedRoute>
-                <AdminRoute>
+                <DashboardRoute>
                   <Admin />
-                </AdminRoute>
+                </DashboardRoute>
               </ProtectedRoute>
             }
           />

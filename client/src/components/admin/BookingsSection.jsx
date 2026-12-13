@@ -28,7 +28,7 @@ const ALL_TURFS = 'all'
 
 function Status({ booking }) {
   if (booking.status === 'confirmed') return <Badge>Confirmed</Badge>
-  const by = booking.cancelledBy === ROLES.admin ? 'Admin' : 'Player'
+  const by = { [ROLES.admin]: 'Admin', [ROLES.owner]: 'Turf owner' }[booking.cancelledBy] ?? 'Player'
   return (
     <div className="space-y-1">
       <Badge variant="destructive">Cancelled by {by}</Badge>

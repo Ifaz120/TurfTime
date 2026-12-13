@@ -1,4 +1,4 @@
-import { isAdmin } from '@turftime/shared'
+import { canManageTurfs, isAdmin } from '@turftime/shared'
 import { CalendarCheck, LogOut, UserRound } from 'lucide-react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -96,8 +96,10 @@ export default function Navbar({ theme, onToggleTheme }) {
     )
   }
 
-  // Shown only to Admins; the server still checks the role on every Admin request
-  const visibleLinks = isAdmin(me) ? [...links, { to: '/admin', label: 'Admin' }] : links
+  // Shown only to Admins and Turf owners; the server still checks the role on every dashboard request
+  const visibleLinks = canManageTurfs(me)
+    ? [...links, { to: '/admin', label: isAdmin(me) ? 'Admin' : 'Dashboard' }]
+    : links
 
   const navLinks = visibleLinks.map((link) => (
     <NavLink key={link.to} to={link.to} end={link.to === '/'} className={navClass}>

@@ -1,4 +1,4 @@
-// Asks an Admin for the Cancellation reason the Player will see, then cancels.
+// Asks an Admin or Turf owner for the Cancellation reason the Player will see, then cancels.
 // Props: booking (null when closed), onClose, onCancelled
 import { CANCELLATION_REASON_MAX, formatDate, formatTimeRange, getCancellationReasonProblem } from '@turftime/shared'
 import { Loader2 } from 'lucide-react'

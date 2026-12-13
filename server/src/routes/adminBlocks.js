@@ -3,12 +3,13 @@ import { checkBlockRange, formatTimeRange, getBlockReasonProblem, hasBlockStarte
 import mongoose from 'mongoose'
 import { badRequest, conflict, forbidden, isDuplicateKey, notFound } from '../errors.js'
 import { SLOT_KINDS } from '../models.js'
+import { canManageTurf, scopeFilter } from '../scope.js'
 
 function invalid(fields) {
   return badRequest('INVALID_BLOCK', Object.values(fields)[0], fields)
 }
 
-// /api/admin/blocks, mounted behind the Admin gate in admin.js
+// /api/admin/blocks, mounted behind the dashboard gate in admin.js
 export function adminBlocksRouter({ models, now, hub }) {
   const { Block, Slot, Turf } = models
   const router = Router()
@@ -18,14 +19,13 @@ export function adminBlocksRouter({ models, now, hub }) {
     const { date, turfId } = req.query
     if (!isDateString(date)) throw badRequest('INVALID_DATE', 'Pick a date.')
 
-    const filter = { date }
-    if (turfId) filter.turfId = String(turfId)
+    const filter = { date, ...scopeFilter(req, turfId) }
     const blocks = await Block.find(filter).sort({ turfId: 1, startHour: 1 })
     res.json({ blocks })
   })
 
   router.post('/', async (req, res) => {
-    const { turfId, date, startHour, hours, reason } = await checkBlock(req.body ?? {})
+    const { turfId, date, startHour, hours, reason } = await checkBlock(req, req.body ?? {})
 
     // The Block and one Slot per hour are saved together or not at all. If any hour is
     // already taken, the unique Slot index rolls it all back (ADR-0004).
@@ -55,7 +55,8 @@ export function adminBlocksRouter({ models, now, hub }) {
     const { id } = req.params
     const removed = await Block.db.transaction(async (session) => {
       const block = mongoose.isValidObjectId(id) ? await Block.findById(id).session(session) : null
-      if (!block) throw notFound('There is no such Block.')
+      // A Block on a Turf the caller doesn't manage is "not found". Whoever made it, the Turf's owner can remove it.
+      if (!block || !canManageTurf(req, block.turfId)) throw notFound('There is no such Block.')
       if (hasBlockStarted(block, now())) {
         throw forbidden('BLOCK_STARTED', 'This Block has already started, so it can no longer be removed.')
       }
@@ -70,8 +71,8 @@ export function adminBlocksRouter({ models, now, hub }) {
 
   // Returns the Block to save, or throws 400 with field messages. Uses the server's clock.
   // `wholeDay: true` takes the place of startHour and hours.
-  async function checkBlock({ turfId, date, startHour, hours, wholeDay, reason }) {
-    const turf = typeof turfId === 'string' ? await Turf.exists({ _id: turfId }) : null
+  async function checkBlock(req, { turfId, date, startHour, hours, wholeDay, reason }) {
+    const turf = typeof turfId === 'string' && canManageTurf(req, turfId) ? await Turf.exists({ _id: turfId }) : null
     if (!turf) throw invalid({ turfId: 'Pick a Turf.' })
 
     const reasonProblem = getBlockReasonProblem(reason)

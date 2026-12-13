@@ -26,6 +26,7 @@ export async function startDatabase() {
 export const players = {
   rahim: { uid: 'uid-rahim', email: 'rahim@example.com', name: 'Rahim Uddin' },
   karim: { uid: 'uid-karim', email: 'karim@example.com', name: 'Karim Ahmed' },
+  sana: { uid: 'uid-sana', email: 'sana@example.com', name: 'Sana Chowdhury' },
 }
 
 export function authHeader(player) {

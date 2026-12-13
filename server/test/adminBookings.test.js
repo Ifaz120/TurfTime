@@ -119,6 +119,6 @@ describe('GET /api/admin/bookings', () => {
       .query({ date: TOMORROW })
       .set(authHeader(players.rahim))
     expect(response.status).toBe(403)
-    expect(response.body.error.code).toBe('NOT_ADMIN')
+    expect(response.body.error.code).toBe('NOT_ADMIN_OR_OWNER')
   })
 })

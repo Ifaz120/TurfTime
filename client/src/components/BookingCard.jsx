@@ -28,10 +28,11 @@ function getCancelNote(booking, now) {
     : 'Cancellation closed: already started'
 }
 
-// Who cancelled a cancelled Booking; an Admin always gives the Player a reason.
+// Who cancelled a cancelled Booking; an Admin or Turf owner always gives the Player a reason.
 // Before Admin Cancellations existed only Players could cancel, so no cancelledBy means them.
 function describeCancellation(booking) {
   if (booking.cancelledBy === ROLES.admin) return `Cancelled by TurfTime: ${booking.cancellationReason}`
+  if (booking.cancelledBy === ROLES.owner) return `Cancelled by ${booking.turfName}: ${booking.cancellationReason}`
   return 'Cancelled by you'
 }
 

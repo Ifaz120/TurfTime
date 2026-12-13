@@ -3,8 +3,15 @@ import mongoose from 'mongoose'
 import { conflict, forbidden, notFound } from './errors.js'
 
 // What each kind of Cancellation is allowed: a Player up to the Cancellation cutoff,
-// an Admin up to Start. Either way, history stays fixed once a Booking has started.
+// a Turf owner or an Admin up to Start. Either way, history stays fixed once a Booking has started.
 // `by` is the role of whoever cancels, so it's also what cancelledBy records.
+// A Turf owner or an Admin: up to Start, past the Cancellation cutoff
+function staffMayCancel(booking, now) {
+  if (!canAdminCancel(booking, now)) {
+    throw forbidden('BOOKING_STARTED', 'This booking has already started, so it can no longer be cancelled.')
+  }
+}
+
 const RULES = {
   [ROLES.player]: (booking, now) => {
     if (!canPlayerCancel(booking, now)) {
@@ -14,16 +21,13 @@ const RULES = {
       )
     }
   },
-  [ROLES.admin]: (booking, now) => {
-    if (!canAdminCancel(booking, now)) {
-      throw forbidden('BOOKING_STARTED', 'This booking has already started, so it can no longer be cancelled.')
-    }
-  },
+  [ROLES.owner]: staffMayCancel,
+  [ROLES.admin]: staffMayCancel,
 }
 
 // Cancels one Booking in a transaction: marks it cancelled, keeps it as history and
 // deletes its Slots so the hours are Open again, then tells open slot grids.
-// An Admin always passes the Cancellation reason (checked by the route); a Player never does.
+// An Admin or Turf owner always passes the Cancellation reason (checked by the route); a Player never does.
 // `filter` narrows which Booking may be cancelled (a Player only their own);
 // anything outside it is "not found", so the API doesn't reveal that it exists.
 export async function cancelBooking({ models: { Booking, Slot }, now, hub }, { id, filter = {}, by, reason }) {

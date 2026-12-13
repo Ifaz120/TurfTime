@@ -76,7 +76,7 @@ describe('the /api/admin gate', () => {
   it('returns 403 NOT_ADMIN for a Player', async () => {
     const response = await request(app).get(ADMIN_PATH).set(authHeader(players.rahim))
     expect(response.status).toBe(403)
-    expect(response.body.error).toEqual({ code: 'NOT_ADMIN', message: 'Only TurfTime Admins can do this.' })
+    expect(response.body.error).toEqual({ code: 'NOT_ADMIN_OR_OWNER', message: 'Only TurfTime Admins or Turf owners can do this.' })
   })
 
   it('lets an Admin through', async () => {

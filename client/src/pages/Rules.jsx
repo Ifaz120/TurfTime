@@ -32,7 +32,12 @@ const faqs = [
   },
   {
     question: 'How long can I book?',
-    answer: 'One, two or three hours in a row, as long as every hour is free.',
+    answer: 'One, two or three hours in a row, as long as every hour is Open.',
+  },
+  {
+    question: 'Who can see my name and phone number?',
+    answer:
+      'The name, phone and team on your booking are visible to TurfTime and to the owner of the turf you booked, so they can reach you about your slot. They are never shown to other players.',
   },
   {
     question: 'How do I pay?',

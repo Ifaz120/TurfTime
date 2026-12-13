@@ -36,9 +36,13 @@ _Avoid_: Local time, server time
 A signed-in user who books Turfs.
 _Avoid_: Customer, user, member
 
+**Turf owner**:
+A person an Admin has assigned to run one or more specific Turfs. They manage only those Turfs' Bookings, Blocks, details and totals, and can read their Reviews, but cannot create Turfs, assign owners or hide Reviews. They keep all Player abilities.
+_Avoid_: Owner (on its own), manager, staff
+
 **Admin**:
 A trusted person who manages every Turf, Booking and Block across the whole platform.
-_Avoid_: Owner, manager, staff
+_Avoid_: Manager, staff
 
 ### Bookings
 
@@ -55,21 +59,21 @@ A Booking that was never cancelled and whose last Slot has ended.
 _Avoid_: Past booking, completed booking, finished match
 
 **Cancellation**:
-Withdrawing a Booking before its Start, by its Player or by an Admin, which frees its Slots. The Booking is kept as history, never deleted.
+Withdrawing a Booking before its Start, by its Player, a Turf owner or an Admin, which frees its Slots. The Booking is kept as history, never deleted.
 _Avoid_: Delete, refund, revocation
 
 **Cancellation reason**:
-The explanation an Admin must give when cancelling a Player's Booking, shown to that Player.
+The explanation an Admin or Turf owner must give when cancelling a Player's Booking, shown to that Player.
 _Avoid_: Note, comment
 
 **Cancellation cutoff**:
-The point 6 hours before a Booking's Start, after which its Player can no longer cancel it. Admins are not bound by it.
+The point 6 hours before a Booking's Start, after which its Player can no longer cancel it. Admins and Turf owners are not bound by it.
 _Avoid_: Deadline, lock time
 
 ### Blocks
 
 **Block**:
-One or more consecutive Slots on one Turf and date that an Admin takes off sale, with a reason. A Block can never cover a booked Slot.
+One or more consecutive Slots on one Turf and date that an Admin or Turf owner takes off sale, with a reason. A Block can never cover a booked Slot.
 _Avoid_: Closure, maintenance slot, hold
 
 **Unavailable**:

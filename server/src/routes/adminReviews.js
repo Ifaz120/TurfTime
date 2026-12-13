@@ -1,8 +1,12 @@
 import { Router } from 'express'
 import mongoose from 'mongoose'
+import { ROLES } from '@turftime/shared'
+import { requireRole } from '../auth.js'
 import { badRequest, notFound } from '../errors.js'
+import { scopeFilter } from '../scope.js'
 
-// /api/admin/reviews, mounted behind the Admin gate in admin.js. Reviews are hidden, never deleted.
+// /api/admin/reviews, mounted behind the dashboard gate in admin.js. Reviews are hidden, never deleted.
+// A Turf owner can read the Reviews of their own Turfs, hidden ones too; only an Admin hides or unhides.
 export function adminReviewsRouter({ models: { Review, Turf, User }, now }) {
   const router = Router()
 
@@ -31,8 +35,7 @@ export function adminReviewsRouter({ models: { Review, Turf, User }, now }) {
   // Every Review, newest first; optionally one Turf and/or only hidden or only visible ones
   router.get('/', async (req, res) => {
     const { turfId, hidden } = req.query
-    const filter = {}
-    if (turfId) filter.turfId = String(turfId)
+    const filter = scopeFilter(req, turfId)
     if (hidden !== undefined) {
       if (hidden !== 'true' && hidden !== 'false') throw badRequest('INVALID_FILTER', 'hidden must be true or false.')
       filter.hidden = hidden === 'true'
@@ -52,8 +55,8 @@ export function adminReviewsRouter({ models: { Review, Turf, User }, now }) {
     res.json({ review: shown })
   }
 
-  router.post('/:id/hide', (req, res) => setHidden(req, res, true))
-  router.post('/:id/unhide', (req, res) => setHidden(req, res, false))
+  router.post('/:id/hide', requireRole(ROLES.admin), (req, res) => setHidden(req, res, true))
+  router.post('/:id/unhide', requireRole(ROLES.admin), (req, res) => setHidden(req, res, false))
 
   return router
 }

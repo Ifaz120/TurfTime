@@ -46,13 +46,14 @@ export function bookingConfirmedEmail(booking, turf) {
 }
 
 export function bookingCancelledEmail(booking, turf) {
-  const byAdmin = booking.cancelledBy === 'admin'
+  const byStaff = booking.cancelledBy === 'admin' || booking.cancelledBy === 'owner'
+  const staffName = booking.cancelledBy === 'owner' ? booking.turfName : 'TurfTime'
   return compose({
     subject: `Booking cancelled: ${booking.turfName}, ${formatDate(booking.date)}`,
-    intro: byAdmin
-      ? `Hi ${booking.name}, TurfTime has cancelled your Booking.`
+    intro: byStaff
+      ? `Hi ${booking.name}, ${staffName} has cancelled your Booking.`
       : `Hi ${booking.name}, your Booking is cancelled and the hours are free again.`,
-    lines: [...bookingLines(booking, turf), ...(byAdmin ? [['Reason', booking.cancellationReason]] : [])],
+    lines: [...bookingLines(booking, turf), ...(byStaff ? [['Reason', booking.cancellationReason]] : [])],
   })
 }
 
