@@ -1,5 +1,7 @@
-// One booking. Props: booking, now, onCancel (optional, shows the cancel button)
-import { CalendarDays, Clock, Lock, Users } from 'lucide-react'
+// One booking. Props: booking, now, onCancel (optional, shows the cancel button),
+// reviewable (optional, shows a "Review this Turf" link)
+import { CalendarDays, Clock, Lock, Star, Users } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -33,7 +35,7 @@ function describeCancellation(booking) {
   return 'Cancelled by you'
 }
 
-export default function BookingCard({ booking, now, onCancel }) {
+export default function BookingCard({ booking, now, onCancel, reviewable }) {
   const isCancelled = booking.status === 'cancelled'
   const canCancel = canPlayerCancel(booking, now)
 
@@ -80,6 +82,14 @@ export default function BookingCard({ booking, now, onCancel }) {
               ID {booking.id.slice(0, 8).toUpperCase()}
             </p>
           </div>
+          {reviewable && (
+            <Button asChild variant="outline" className="press">
+              <Link to={`/book/${booking.turfId}#reviews`}>
+                <Star />
+                Review this Turf
+              </Link>
+            </Button>
+          )}
           {onCancel && (
             <Button
               variant="destructive"

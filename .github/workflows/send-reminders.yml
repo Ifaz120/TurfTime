@@ -1,0 +1,33 @@
+# Calls the API every 15 minutes so it emails Reminders 2 hours before a Booking starts.
+# This also wakes Render's free-tier server, which sleeps when idle.
+# Repository secrets needed: API_URL (like https://turftime-0v5w.onrender.com) and JOBS_SECRET
+# (the same value as JOBS_SECRET on Render). GitHub may run it a few minutes late.
+name: Send reminders
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch: # lets you run it by hand from the Actions tab
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the reminders endpoint
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+        run: |
+          # A cold start can take about 90 seconds; try once more if the first call fails
+          for attempt in 1 2; do
+            if curl --fail --silent --show-error --max-time 90 \
+              --request POST \
+              --header "Authorization: Bearer $JOBS_SECRET" \
+              "${API_URL%/}/api/jobs/send-reminders"; then
+              echo
+              exit 0
+            fi
+            echo "Attempt $attempt failed"
+          done
+          exit 1

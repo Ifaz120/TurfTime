@@ -54,6 +54,8 @@ const bookingSchema = new mongoose.Schema(
     cancelledAt: { type: Date },
     // Set only when an Admin cancels; shown to the Player
     cancellationReason: { type: String },
+    // Set just before the Reminder email is sent, so each Booking gets at most one
+    reminderSentAt: { type: Date },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 )
@@ -71,6 +73,7 @@ const userSchema = new mongoose.Schema({
   uid: { type: String, required: true, unique: true },
   email: { type: String, default: '' },
   name: { type: String, default: '' },
+  phone: { type: String, default: '' }, // optional; pre-fills the booking form
   role: { type: String, enum: ROLE_NAMES, default: ROLES.player },
 })
 
@@ -90,6 +93,24 @@ const blockSchema = toClientJSON(
   ),
 )
 blockSchema.index({ date: 1, turfId: 1 })
+
+// A Player's Review of a Turf. Never deleted: an Admin can hide it (a Hidden Review).
+// The reviewer's name is looked up when read, never stored here.
+const reviewSchema = new mongoose.Schema({
+  turfId: { type: String, required: true },
+  userId: { type: String, required: true },
+  rating: { type: Number, required: true, min: 1, max: 5 },
+  text: { type: String, default: '' },
+  hidden: { type: Boolean, default: false },
+  hiddenBy: { type: String }, // the Admin's uid
+  hiddenAt: { type: Date },
+  createdAt: { type: Date, required: true },
+  updatedAt: { type: Date, required: true }, // the last time the author wrote it; hiding doesn't change it
+})
+// One Review per Player per Turf
+reviewSchema.index({ turfId: 1, userId: 1 }, { unique: true })
+// The public list: a Turf's visible Reviews, newest first
+reviewSchema.index({ turfId: 1, hidden: 1, updatedAt: -1 })
 
 // What holds a Slot: a Player's Booking or an Admin's Block
 export const SLOT_KINDS = { booking: 'booking', block: 'block' }
@@ -114,6 +135,7 @@ export function getModels(connection) {
     Slot: connection.models.Slot ?? connection.model('Slot', slotSchema, 'slots'),
     Booking: connection.models.Booking ?? connection.model('Booking', bookingSchema, 'bookings'),
     Block: connection.models.Block ?? connection.model('Block', blockSchema, 'blocks'),
+    Review: connection.models.Review ?? connection.model('Review', reviewSchema, 'reviews'),
     User: connection.models.User ?? connection.model('User', userSchema, 'users'),
   }
 }

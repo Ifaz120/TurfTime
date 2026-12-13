@@ -64,7 +64,7 @@ describe('POST /api/bookings authentication', () => {
       .send(validBooking({ startHour: 8 }))
 
     const users = await db.connection.collection('users').find({}, { projection: { _id: 0, __v: 0 } }).toArray()
-    expect(users).toEqual([{ uid: 'uid-rahim', email: 'rahim@example.com', name: 'Rahim Uddin', role: 'player' }])
+    expect(users).toEqual([{ uid: 'uid-rahim', email: 'rahim@example.com', name: 'Rahim Uddin', phone: '', role: 'player' }])
   })
 })
 

@@ -1,5 +1,5 @@
 import { isAdmin } from '@turftime/shared'
-import { CalendarCheck, LogOut } from 'lucide-react'
+import { CalendarCheck, LogOut, UserRound } from 'lucide-react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import Logo from '@/components/Logo'
@@ -84,6 +84,9 @@ export default function Navbar({ theme, onToggleTheme }) {
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => navigate('/my-bookings')}>
             <CalendarCheck /> My Bookings
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => navigate('/profile')}>
+            <UserRound /> Profile
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={handleLogout}>
             <LogOut /> Logout

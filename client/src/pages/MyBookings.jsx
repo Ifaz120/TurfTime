@@ -79,6 +79,7 @@ export default function MyBookings() {
       label: 'Past',
       items: confirmed.filter((booking) => hasBookingEnded(booking, now)).reverse(),
       empty: 'Matches you have played will appear here.',
+      reviewable: true,
     },
     {
       value: 'cancelled',
@@ -138,6 +139,7 @@ export default function MyBookings() {
                     booking={booking}
                     now={now}
                     onCancel={tab.canCancel ? setBookingToCancel : undefined}
+                    reviewable={tab.reviewable}
                   />
                 ))}
               </div>

@@ -22,7 +22,7 @@ describe('GET /api/me', () => {
 
     expect(response.status).toBe(200)
     expect(response.body).toEqual({
-      user: { uid: 'uid-rahim', email: 'rahim@example.com', name: 'Rahim Uddin', role: 'player' },
+      user: { uid: 'uid-rahim', email: 'rahim@example.com', name: 'Rahim Uddin', phone: '', role: 'player' },
     })
   })
 

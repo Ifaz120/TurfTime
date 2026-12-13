@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getCancellationReasonProblem, validateBookingDetails } from '../src/index.js'
+import { getCancellationReasonProblem, validateBookingDetails, validateProfile, validateReview } from '../src/index.js'
 
 const valid = { name: 'Rahim Uddin', phone: '01712345678', teamName: 'Port City Strikers', players: 10 }
 
@@ -78,5 +78,50 @@ describe('getCancellationReasonProblem', () => {
 
   it('refuses over 200 characters', () => {
     expect(getCancellationReasonProblem('x'.repeat(201))).toBe('Keep the reason to 200 characters.')
+  })
+})
+
+describe('validateProfile', () => {
+  it('accepts a name and a phone', () => {
+    expect(validateProfile({ name: 'Rahim Uddin', phone: '01712345678' })).toEqual({})
+  })
+
+  it('checks only the fields it is given', () => {
+    expect(validateProfile({ name: 'Rahim' })).toEqual({})
+    expect(validateProfile({ phone: '01712345678' })).toEqual({})
+  })
+
+  it('lets the phone be cleared with an empty value', () => {
+    expect(validateProfile({ phone: '' })).toEqual({})
+    expect(validateProfile({ phone: '   ' })).toEqual({})
+  })
+
+  it('applies the booking form rules to name and phone', () => {
+    const errors = validateProfile({ name: 'Al', phone: '12345' })
+    expect(errors.name).toBe('Name must be at least 3 characters.')
+    expect(errors.phone).toMatch(/11-digit/)
+    expect(validateProfile({ name: '  ' }).name).toBe('Enter your name.')
+  })
+})
+
+describe('validateReview', () => {
+  it('accepts a rating with or without text', () => {
+    expect(validateReview({ rating: 4 })).toEqual({})
+    expect(validateReview({ rating: 5, text: 'Great floodlights' })).toEqual({})
+    expect(validateReview({ rating: 1, text: '' })).toEqual({})
+  })
+
+  it.each([0, 6, 3.5, '4', null, undefined, NaN])('rejects the rating %s', (rating) => {
+    expect(validateReview({ rating }).rating).toBe('Pick a rating from 1 to 5 stars.')
+  })
+
+  it('allows 500 characters and no more', () => {
+    expect(validateReview({ rating: 5, text: 'a'.repeat(500) })).toEqual({})
+    expect(validateReview({ rating: 5, text: 'a'.repeat(501) }).text).toMatch(/500/)
+  })
+
+  it('counts the trimmed text, and rejects non-text', () => {
+    expect(validateReview({ rating: 5, text: `  ${'a'.repeat(500)}  ` })).toEqual({})
+    expect(validateReview({ rating: 5, text: 42 }).text).toBeDefined()
   })
 })

@@ -3,13 +3,14 @@ import { DAYS_TO_SHOW, isWithinBookingWindow } from '@turftime/shared'
 import { badRequest, notFound } from '../errors.js'
 import { streamAvailability } from '../live.js'
 import { SLOT_KINDS } from '../models.js'
+import { withRatings } from '../ratings.js'
 
-export function turfsRouter({ models: { Turf, Slot }, now, hub }) {
+export function turfsRouter({ models: { Turf, Slot, Review }, now, hub }) {
   const router = Router()
 
   router.get('/', async (_req, res) => {
     const turfs = await Turf.find({ active: true }).sort({ name: 1 })
-    res.json({ turfs })
+    res.json({ turfs: await withRatings(Review, turfs) })
   })
 
   async function findActiveTurf(turfId) {
@@ -19,7 +20,8 @@ export function turfsRouter({ models: { Turf, Slot }, now, hub }) {
   }
 
   router.get('/:turfId', async (req, res) => {
-    res.json({ turf: await findActiveTurf(req.params.turfId) })
+    const [turf] = await withRatings(Review, [await findActiveTurf(req.params.turfId)])
+    res.json({ turf })
   })
 
   // The Turf and date asked for, once both are known to be valid

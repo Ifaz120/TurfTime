@@ -38,8 +38,24 @@ export async function verifyTestToken(token) {
   return player
 }
 
+// An email sender that keeps what it was asked to send. `failWith` makes every send reject.
+export function createRecordingSender({ failWith } = {}) {
+  const sent = []
+  return {
+    sent,
+    async send(message) {
+      if (failWith) throw failWith
+      sent.push(message)
+    },
+  }
+}
+
+export const JOBS_SECRET = 'test-jobs-secret'
+
 export function buildApp(connection, overrides = {}) {
   return createApp({
+    emailSender: createRecordingSender(),
+    jobsSecret: JOBS_SECRET,
     connection,
     verifyToken: verifyTestToken,
     now: () => new Date('2026-12-10T08:20:00Z'),

@@ -1,4 +1,5 @@
 import { CHATTOGRAM_UTC_OFFSET_HOURS } from './constants.js'
+import { HOUR_MS } from './time.js'
 
 function formatClock(hour, minute) {
   const h = hour % 24
@@ -31,7 +32,7 @@ export function formatTaka(amount) {
 
 // An instant on the Chattogram clock, like "Fri 11 Dec, 11:00 AM" (ADR-0001)
 export function formatChattogramDateTime(instant) {
-  const wallClock = new Date(instant.getTime() + CHATTOGRAM_UTC_OFFSET_HOURS * 60 * 60 * 1000)
+  const wallClock = new Date(instant.getTime() + CHATTOGRAM_UTC_OFFSET_HOURS * HOUR_MS)
   const date = formatDate(wallClock.toISOString().slice(0, 10))
   return `${date}, ${formatClock(wallClock.getUTCHours(), wallClock.getUTCMinutes())}`
 }
@@ -43,4 +44,10 @@ export function formatDuration(ms) {
   const minutes = totalMinutes % 60
   if (hours === 0) return `${minutes} min`
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`
+}
+
+// The month an instant falls in on the Chattogram calendar, like "Dec 2026" (ADR-0001)
+export function formatChattogramMonth(instant) {
+  const wallClock = new Date(instant.getTime() + CHATTOGRAM_UTC_OFFSET_HOURS * HOUR_MS)
+  return wallClock.toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 }

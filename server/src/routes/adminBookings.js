@@ -2,9 +2,10 @@ import { Router } from 'express'
 import { getCancellationReasonProblem, isDateString, ROLES } from '@turftime/shared'
 import { cancelBooking } from '../cancellation.js'
 import { badRequest } from '../errors.js'
+import { EMAIL_KINDS } from '../notifications.js'
 
 // /api/admin/bookings, mounted behind the Admin gate in admin.js
-export function adminBookingsRouter({ models, now, hub }) {
+export function adminBookingsRouter({ models, now, hub, notify }) {
   const { Booking } = models
   const router = Router()
 
@@ -32,6 +33,7 @@ export function adminBookingsRouter({ models, now, hub }) {
       { models, now, hub },
       { id: req.params.id, by: ROLES.admin, reason: reason.trim() },
     )
+    notify(EMAIL_KINDS.cancelled, cancelled)
     res.json({ booking: cancelled })
   })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatChattogramDateTime, formatDuration } from '../src/index.js'
+import { formatChattogramDateTime, formatChattogramMonth, formatDuration } from '../src/index.js'
 
 describe('formatChattogramDateTime', () => {
   it('shows an instant on the Chattogram clock, not the host clock', () => {
@@ -30,5 +30,13 @@ describe('formatDuration', () => {
     [(59 * 60 + 30) * 1000, '1 h'],
   ])('formats %i ms as %s', (ms, text) => {
     expect(formatDuration(ms)).toBe(text)
+  })
+})
+
+describe('formatChattogramMonth', () => {
+  it('reads the month on the Chattogram calendar', () => {
+    expect(formatChattogramMonth(new Date('2026-12-15T10:00:00Z'))).toBe('Dec 2026')
+    // 20:00 UTC on 30 Nov is already 1 Dec in Chattogram
+    expect(formatChattogramMonth(new Date('2026-11-30T20:00:00Z'))).toBe('Dec 2026')
   })
 })

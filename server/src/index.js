@@ -1,6 +1,7 @@
 import { createApp } from './app.js'
 import { connectDatabase, loadEnvFile, readConfig, requireFirebaseProjectId } from './config.js'
 import { prepareDatabase } from './database.js'
+import { createEmailSender } from './email.js'
 import { createFirebaseVerifier } from './firebase.js'
 
 loadEnvFile()
@@ -15,6 +16,8 @@ const app = createApp({
   connection,
   verifyToken,
   now: () => new Date(),
+  emailSender: createEmailSender(config.email),
+  jobsSecret: config.jobsSecret,
   corsOrigins: config.corsOrigins,
 })
 

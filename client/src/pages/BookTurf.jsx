@@ -2,19 +2,23 @@ import {
   getNext7Days,
   getRangeProblem,
   isPastSlot,
+  MAX_BOOKING_HOURS,
+  MIN_BOOKING_HOURS,
   SLOT_HOURS,
   validateBookingDetails,
 } from '@turftime/shared'
 import { Loader2, LogIn, MapPin } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import BookingForm from '@/components/BookingForm'
 import ConfirmationDialog from '@/components/ConfirmationDialog'
 import ErrorMessage from '@/components/ErrorMessage'
 import LoadingScreen from '@/components/LoadingScreen'
 import PageWrapper from '@/components/PageWrapper'
+import RatingSummary from '@/components/RatingSummary'
 import PriceSummary from '@/components/PriceSummary'
+import ReviewsSection from '@/components/ReviewsSection'
 import SlotButton from '@/components/SlotButton'
 import SlotLegend from '@/components/SlotLegend'
 import TurfImage from '@/components/TurfImage'
@@ -27,11 +31,23 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/context/AuthContext'
 import { apiFetch } from '@/lib/api'
 import { useTurf } from '@/lib/useApi'
+import { useMe } from '@/lib/useMe'
 import { useAvailability } from '@/lib/useAvailability'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { useNow } from '@/lib/useNow'
 import { useSignInAgain } from '@/lib/useSignInAgain'
 import { cn } from '@/lib/utils'
+
+// The date, start time and hours in a booking link, if they are valid. Whether the time
+// is still Open is checked once the Slots have loaded; a bad link just opens the page normally.
+function readPreselection(searchParams, days) {
+  const date = searchParams.get('date')
+  const start = /^\d{1,2}$/.test(searchParams.get('start') ?? '') ? Number(searchParams.get('start')) : null
+  const hours = /^\d$/.test(searchParams.get('hours') ?? '') ? Number(searchParams.get('hours')) : null
+  const valid =
+    days.some((day) => day.value === date) && start !== null && hours >= MIN_BOOKING_HOURS && hours <= MAX_BOOKING_HOURS
+  return valid ? { date, start, hours } : null
+}
 
 export default function BookTurf() {
   const { turfId } = useParams()
@@ -69,12 +85,19 @@ function BookingScreen({ turf }) {
   const location = useLocation()
   const now = useNow()
   const days = getNext7Days(now)
+  const [searchParams] = useSearchParams()
+  const { me } = useMe()
 
+  // A link from search or a teammate: used until the person picks something themselves
+  const [preselection, setPreselection] = useState(() => readPreselection(searchParams, days))
   const [sport, setSport] = useState(turf.sports[0])
-  const [pickedDate, setPickedDate] = useState(days[0].value)
-  const [startHour, setStartHour] = useState(null)
-  const [hours, setHours] = useState(1)
-  const [details, setDetails] = useState({ name: null, phone: '', teamName: '', players: '' })
+  const [pickedDate, setPickedDate] = useState(preselection?.date ?? days[0].value)
+  const [pickedStart, setPickedStart] = useState(null)
+  const [hours, setHours] = useState(preselection?.hours ?? 1)
+  // null means "not edited": the field shows what the Profile has
+  const [details, setDetails] = useState({ name: null, phone: null, teamName: '', players: '' })
+  const [savePhone, setSavePhone] = useState(false)
+  const [savedPhone, setSavedPhone] = useState(null)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [confirmedBooking, setConfirmedBooking] = useState(null)
@@ -82,13 +105,32 @@ function BookingScreen({ turf }) {
   // After Chattogram midnight, a date that has left the 7-day window falls back to today
   const selectedDate = days.some((day) => day.value === pickedDate) ? pickedDate : days[0].value
 
-  const formValues = { ...details, name: details.name ?? user?.displayName ?? '' }
+  const profilePhone = savedPhone ?? me?.phone ?? ''
+  const formValues = {
+    ...details,
+    name: details.name ?? (me?.name || user?.displayName || ''),
+    phone: details.phone ?? profilePhone,
+  }
 
   // Live: refetched whenever someone books on this Turf and date
   const availability = useAvailability(turf.id, selectedDate)
   const { loading } = availability
   const loadFailed = Boolean(availability.error)
   const { bookedHours, unavailableHours } = availability
+
+  // The chosen start time, or the linked one while it is still Open for this date and length
+  const linkedStartIsOpen =
+    preselection !== null &&
+    preselection.date === selectedDate &&
+    !loading &&
+    !loadFailed &&
+    getRangeProblem({ date: selectedDate, startHour: preselection.start, hours, bookedHours, unavailableHours, now }) === ''
+  const startHour = pickedStart ?? (linkedStartIsOpen ? preselection.start : null)
+
+  function clearStart() {
+    setPickedStart(null)
+    setPreselection(null)
+  }
 
   const rangeProblem =
     startHour === null || loading || submitting
@@ -103,11 +145,11 @@ function BookingScreen({ turf }) {
 
   function handleDateChange(date) {
     setPickedDate(date)
-    setStartHour(null)
+    clearStart()
   }
 
   function handleSlotClick(hour) {
-    setStartHour(hour)
+    setPickedStart(hour)
     setErrors({ ...errors, slot: undefined })
   }
 
@@ -152,8 +194,9 @@ function BookingScreen({ turf }) {
       })
 
       setConfirmedBooking(booking)
-      setStartHour(null)
+      clearStart()
       toast.success('Booking confirmed')
+      if (savePhone && !profilePhone) await saveNumberToProfile(formValues.phone.trim())
     } catch (error) {
       await handleBookingError(error)
     } finally {
@@ -161,11 +204,23 @@ function BookingScreen({ turf }) {
     }
   }
 
+  // The Booking is already made; a failure here is only a warning
+  async function saveNumberToProfile(phone) {
+    try {
+      await apiFetch('/api/me', { method: 'PATCH', token: await getIdToken(), body: { phone } })
+      setSavedPhone(phone)
+      setSavePhone(false)
+    } catch (error) {
+      console.error('Could not save the number to the profile:', error)
+      toast.warning('Your Booking is confirmed, but we could not save the number to your profile.')
+    }
+  }
+
   async function handleBookingError(error) {
     if (error.code === 'SLOT_TAKEN') {
       // The server says whether someone booked it or it's Unavailable
       toast.error(error.message)
-      setStartHour(null)
+      clearStart()
     } else if (error.status === 401) {
       toast.error(error.message)
       await signInAgain()
@@ -197,6 +252,9 @@ function BookingScreen({ turf }) {
             <MapPin className="size-4" aria-hidden="true" />
             {turf.location}
           </p>
+          <div className="mt-1">
+            <RatingSummary turf={turf} />
+          </div>
           {turf.description && <p className="mt-2 text-sm">{turf.description}</p>}
           <ul className="mt-3 flex flex-wrap gap-1.5">
             {turf.amenities.map((item) => (
@@ -308,7 +366,15 @@ function BookingScreen({ turf }) {
         {user ? (
           <section className={cn(panel, 'space-y-5')}>
             <h2 className="section-title">Your details</h2>
-            <BookingForm sport={sport} values={formValues} errors={errors} onChange={handleDetailChange} />
+            <BookingForm
+              sport={sport}
+              values={formValues}
+              errors={errors}
+              onChange={handleDetailChange}
+              offerSavePhone={!profilePhone && Boolean(me)}
+              savePhone={savePhone}
+              onSavePhoneChange={setSavePhone}
+            />
             <Button
               type="submit"
               size="lg"
@@ -338,6 +404,8 @@ function BookingScreen({ turf }) {
           </section>
         )}
       </form>
+
+      <ReviewsSection turf={turf} />
 
       <ConfirmationDialog booking={confirmedBooking} now={now} onClose={handleBookAnother} />
     </PageWrapper>

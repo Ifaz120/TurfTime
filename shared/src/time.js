@@ -4,7 +4,7 @@ import {
   DAYS_TO_SHOW,
 } from './constants.js'
 
-const HOUR_MS = 60 * 60 * 1000
+export const HOUR_MS = 60 * 60 * 1000
 const OFFSET_MS = CHATTOGRAM_UTC_OFFSET_HOURS * HOUR_MS
 
 // A Date whose UTC fields read as the Chattogram wall clock at `instant`.

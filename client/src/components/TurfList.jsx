@@ -1,4 +1,4 @@
-// Turf cards with loading and error states. Props: turfs, loading, error, onRetry, empty
+// Turf cards with loading and error states. Props: turfs, loading, error, onRetry, empty, matches (by turf id, optional)
 import TurfCard from '@/components/TurfCard'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 const grid = 'grid gap-6 sm:grid-cols-2 lg:grid-cols-3'
 
-export default function TurfList({ turfs, loading, error, onRetry, empty = 'No turfs to show.' }) {
+export default function TurfList({ turfs, loading, error, onRetry, empty = 'No turfs to show.', matches }) {
   if (error) {
     return (
       <Alert variant="destructive">
@@ -38,7 +38,7 @@ export default function TurfList({ turfs, loading, error, onRetry, empty = 'No t
   return (
     <div className={grid}>
       {turfs.map((turf) => (
-        <TurfCard key={turf.id} turf={turf} />
+        <TurfCard key={turf.id} turf={turf} match={matches?.[turf.id]} />
       ))}
     </div>
   )

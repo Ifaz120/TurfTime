@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -23,8 +24,10 @@ function getIdToken() {
 
 function toAppUser(firebaseUser) {
   if (!firebaseUser) return null
-  const { uid, email, displayName, photoURL } = firebaseUser
-  return { uid, email, displayName, photoURL }
+  const { uid, email, displayName, photoURL, providerData } = firebaseUser
+  // Only these accounts have a TurfTime password to reset; Google-only accounts don't
+  const hasPassword = providerData.some((provider) => provider.providerId === 'password')
+  return { uid, email, displayName, photoURL, hasPassword }
 }
 
 export function AuthProvider({ children }) {
@@ -55,7 +58,27 @@ export function AuthProvider({ children }) {
     return signInWithPopup(auth, googleProvider)
   }
 
-  const value = { user, loading, signup, login, loginWithGoogle, logout, getIdToken }
+  // Keeps the name in the navigation in step with the Profile
+  async function updateDisplayName(displayName) {
+    await updateProfile(auth.currentUser, { displayName })
+    setUser(toAppUser(auth.currentUser))
+  }
+
+  function sendPasswordReset() {
+    return sendPasswordResetEmail(auth, auth.currentUser.email)
+  }
+
+  const value = {
+    user,
+    loading,
+    signup,
+    login,
+    loginWithGoogle,
+    logout,
+    getIdToken,
+    updateDisplayName,
+    sendPasswordReset,
+  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

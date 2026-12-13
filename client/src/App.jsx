@@ -11,6 +11,7 @@ import Home from '@/pages/Home'
 import Login from '@/pages/Login'
 import MyBookings from '@/pages/MyBookings'
 import NotFound from '@/pages/NotFound'
+import Profile from '@/pages/Profile'
 import Rules from '@/pages/Rules'
 import SignUp from '@/pages/SignUp'
 import Turfs from '@/pages/Turfs'
@@ -46,6 +47,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MyBookings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <Profile />
               </ProtectedRoute>
             }
           />

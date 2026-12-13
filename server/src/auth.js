@@ -28,7 +28,7 @@ export function requireAuth({ verifyToken, User }) {
       { upsert: true, new: true, lean: true },
     )
     // Documents made before roles existed have none: they are Players
-    req.user = { uid: user.uid, email: user.email, name: user.name, role: user.role ?? ROLES.player }
+    req.user = { uid: user.uid, email: user.email, name: user.name, phone: user.phone ?? '', role: user.role ?? ROLES.player }
     next()
   }
 }

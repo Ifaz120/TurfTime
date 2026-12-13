@@ -17,6 +17,17 @@ export function readConfig(env = process.env) {
     mongodbUri: env.MONGODB_URI,
     firebaseProjectId: env.FIREBASE_PROJECT_ID, // only the API needs it, not the seed script
     port: Number(env.PORT) || 4000,
+    // Both Gmail values are needed to send email; without them emails are only logged
+    email:
+      env.GMAIL_USER && env.GMAIL_APP_PASSWORD
+        ? {
+            user: env.GMAIL_USER,
+            appPassword: env.GMAIL_APP_PASSWORD,
+            fromName: env.EMAIL_FROM_NAME || 'TurfTime',
+          }
+        : null,
+    // Authorises the reminders job; without it the job is switched off
+    jobsSecret: env.JOBS_SECRET || '',
     corsOrigins: (env.CLIENT_ORIGIN ?? 'http://localhost:5173')
       .split(',')
       // Browsers send an origin with no trailing slash, so a pasted "https://x.vercel.app/" must lose it

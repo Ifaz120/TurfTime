@@ -41,6 +41,8 @@ describe('GET /api/turfs', () => {
         'A 7-a-side artificial grass pitch with bright floodlights, close to Agrabad access road.',
       amenities: ['Floodlights', 'Changing room', 'Parking', 'Drinking water'],
       active: true,
+      ratingAverage: null,
+      reviewCount: 0,
     })
   })
 })

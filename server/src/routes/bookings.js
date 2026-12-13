@@ -12,12 +12,13 @@ import { requireAuth } from '../auth.js'
 import { cancelBooking } from '../cancellation.js'
 import { badRequest, conflict, isDuplicateKey } from '../errors.js'
 import { SLOT_KINDS } from '../models.js'
+import { EMAIL_KINDS } from '../notifications.js'
 
 function invalid(fields) {
   return badRequest('INVALID_BOOKING', Object.values(fields)[0], fields)
 }
 
-export function bookingsRouter({ models, verifyToken, now, hub }) {
+export function bookingsRouter({ models, verifyToken, now, hub, notify }) {
   const { Booking, Slot, Turf, User } = models
   const router = Router()
   router.use(requireAuth({ verifyToken, User }))
@@ -51,6 +52,7 @@ export function bookingsRouter({ models, verifyToken, now, hub }) {
             players: Number(players),
             userId: req.user.uid,
             userEmail: req.user.email,
+            createdAt: now(), // the server's clock, so the Reminder rule can rely on it
           },
         ],
         { session },
@@ -68,6 +70,7 @@ export function bookingsRouter({ models, verifyToken, now, hub }) {
     })
 
     hub.publish(booking.turfId, booking.date)
+    notify(EMAIL_KINDS.confirmed, booking)
     res.status(201).json({ booking })
   })
 
@@ -76,6 +79,7 @@ export function bookingsRouter({ models, verifyToken, now, hub }) {
       { models, now, hub },
       { id: req.params.id, filter: { userId: req.user.uid }, by: ROLES.player },
     )
+    notify(EMAIL_KINDS.cancelled, cancelled)
     res.json({ booking: cancelled })
   })
 

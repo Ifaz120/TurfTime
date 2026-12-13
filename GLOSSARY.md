@@ -92,6 +92,10 @@ _Avoid_: Utilisation, usage rate
 A Player's 1–5 star rating of a Turf, with optional text. Only a Player with a Played Booking at that Turf can write one, and each Player has at most one per Turf.
 _Avoid_: Rating, feedback, comment
 
+**Average rating**:
+The mean of a Turf's visible Reviews' stars, to one decimal, shown with the number of visible Reviews. Hidden Reviews are left out.
+_Avoid_: Score, Turf rating
+
 **Hidden Review**:
 A Review an Admin has taken out of public view. It is never deleted and does not count toward the Turf's average.
 _Avoid_: Deleted review, removed review
