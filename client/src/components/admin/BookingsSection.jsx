@@ -14,6 +14,8 @@ import { CalendarX, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import BlocksPanel from '@/components/admin/BlocksPanel'
 import CancelBookingDialog from '@/components/admin/CancelBookingDialog'
+import RefundsPanel from '@/components/admin/RefundsPanel'
+import PaymentBadge from '@/components/PaymentBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -22,13 +24,15 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuthedApi } from '@/lib/useApi'
+import { useMe } from '@/lib/useMe'
 import { useNow } from '@/lib/useNow'
 
 const ALL_TURFS = 'all'
 
 function Status({ booking }) {
   if (booking.status === 'confirmed') return <Badge>Confirmed</Badge>
-  const by = { [ROLES.admin]: 'Admin', [ROLES.owner]: 'Turf owner' }[booking.cancelledBy] ?? 'Player'
+  if (booking.status === 'pending') return <Badge variant="secondary">Awaiting payment</Badge>
+  const by = { [ROLES.admin]: 'Admin', [ROLES.owner]: 'Turf owner', system: 'TurfTime (payment)' }[booking.cancelledBy] ?? 'Player'
   return (
     <div className="space-y-1">
       <Badge variant="destructive">Cancelled by {by}</Badge>
@@ -50,6 +54,7 @@ export default function BookingsSection() {
   const now = useNow()
   const [bookingToCancel, setBookingToCancel] = useState(null)
   const bookings = data?.bookings ?? null
+  const { me } = useMe()
 
   function renderList() {
     if (error) {
@@ -75,7 +80,7 @@ export default function BookingsSection() {
           <caption className="sr-only">Bookings on {formatDate(date)}</caption>
           <thead className="bg-muted/60 text-xs tracking-wide text-muted-foreground uppercase">
             <tr>
-              {['Time', 'Turf', 'Player', 'Phone', 'Team', 'Players', 'Price', 'Status', 'Actions'].map((heading) => (
+              {['Time', 'Turf', 'Player', 'Phone', 'Team', 'Players', 'Price', 'Payment', 'Status', 'Actions'].map((heading) => (
                 <th key={heading} scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">
                   <span className={heading === 'Actions' ? 'sr-only' : undefined}>{heading}</span>
                 </th>
@@ -101,6 +106,9 @@ export default function BookingsSection() {
                 <td className="px-4 py-3">{booking.teamName}</td>
                 <td className="px-4 py-3 tabular-nums">{booking.players}</td>
                 <td className="px-4 py-3 whitespace-nowrap tabular-nums">{formatTaka(booking.totalPrice)}</td>
+                <td className="px-4 py-3">
+                  <PaymentBadge booking={booking} />
+                </td>
                 <td className="px-4 py-3">
                   <Status booking={booking} />
                 </td>
@@ -178,6 +186,7 @@ export default function BookingsSection() {
           Today
         </Button>
       </div>
+      {me?.role === ROLES.admin && <RefundsPanel />}
       <h2 className="text-lg font-bold">{formatDate(date)}</h2>
       <BlocksPanel date={date} turfId={turfId === ALL_TURFS ? null : turfId} turfs={turfs ?? null} />
       <h3 className="font-semibold">Bookings</h3>

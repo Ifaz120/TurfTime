@@ -65,12 +65,14 @@ export default function MyBookings() {
 
   const sorted = [...(bookings ?? [])].sort(byDateAndTime)
   const confirmed = sorted.filter((booking) => booking.status === 'confirmed')
+  // Awaiting payment counts as upcoming: its hours are held for the Player
+  const awaitingPayment = sorted.filter((booking) => booking.status === 'pending')
 
   const tabs = [
     {
       value: 'upcoming',
       label: 'Upcoming',
-      items: confirmed.filter((booking) => !hasBookingEnded(booking, now)),
+      items: [...awaitingPayment, ...confirmed.filter((booking) => !hasBookingEnded(booking, now))].sort(byDateAndTime),
       empty: 'No upcoming bookings. Find a turf and pick your next match time.',
       canCancel: true,
     },
@@ -163,7 +165,7 @@ export default function MyBookings() {
             <DialogTitle>Cancel this booking?</DialogTitle>
             <DialogDescription>
               {bookingToCancel &&
-                `${bookingToCancel.turfName}, ${formatDate(bookingToCancel.date)}, ${formatTimeRange(bookingToCancel.startHour, bookingToCancel.hours)}. The slot will open for other players.`}
+                `${bookingToCancel.turfName}, ${formatDate(bookingToCancel.date)}, ${formatTimeRange(bookingToCancel.startHour, bookingToCancel.hours)}. The slot will open for other players.${bookingToCancel.paymentStatus === 'paid' ? ' You paid online, so a full refund will be due to you; we refund by hand.' : ''}`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

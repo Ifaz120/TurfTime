@@ -154,8 +154,8 @@ describe('POST /api/jobs/send-reminders', () => {
     const first = await runReminders()
     const second = await runReminders()
 
-    expect(first.body).toEqual({ sent: 1 })
-    expect(second.body).toEqual({ sent: 0 })
+    expect(first.body).toMatchObject({ sent: 1 })
+    expect(second.body).toMatchObject({ sent: 0 })
     expect(sender.sent).toHaveLength(2)
     expect(sender.sent[1].to).toBe('rahim@example.com')
     expect(sender.sent[1].subject).toMatch(/reminder/i)
@@ -177,14 +177,14 @@ describe('POST /api/jobs/send-reminders', () => {
     await book()
     clock = new Date('2026-12-11T08:30:00Z') // 2.5 hours before Start
 
-    expect((await runReminders()).body).toEqual({ sent: 0 })
+    expect((await runReminders()).body).toMatchObject({ sent: 0 })
   })
 
   it('sends nothing for a Booking that has started', async () => {
     await book()
     clock = new Date('2026-12-11T11:30:00Z')
 
-    expect((await runReminders()).body).toEqual({ sent: 0 })
+    expect((await runReminders()).body).toMatchObject({ sent: 0 })
   })
 
   it('sends nothing for a cancelled Booking', async () => {
@@ -193,7 +193,7 @@ describe('POST /api/jobs/send-reminders', () => {
     await emailsSent(2)
 
     clock = new Date('2026-12-11T09:30:00Z')
-    expect((await runReminders()).body).toEqual({ sent: 0 })
+    expect((await runReminders()).body).toMatchObject({ sent: 0 })
   })
 
   it('sends nothing for a Booking made less than 2 hours before Start', async () => {
@@ -201,7 +201,7 @@ describe('POST /api/jobs/send-reminders', () => {
     await book(players.rahim, { startHour: 17 }) // made 1.5 hours before Start
     await emailsSent(1)
 
-    expect((await runReminders()).body).toEqual({ sent: 0 })
+    expect((await runReminders()).body).toMatchObject({ sent: 0 })
   })
 
   it('finds a Booking just after midnight when the job runs before it', async () => {
@@ -210,6 +210,6 @@ describe('POST /api/jobs/send-reminders', () => {
     await emailsSent(1)
 
     clock = new Date('2026-12-10T22:30:00Z') // 4:30 AM Chattogram on the 11th: 1.5 hours before
-    expect((await runReminders()).body).toEqual({ sent: 1 })
+    expect((await runReminders()).body).toMatchObject({ sent: 1 })
   })
 })

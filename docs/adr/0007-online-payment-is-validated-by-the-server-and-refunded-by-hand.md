@@ -1,0 +1,11 @@
+# Online payment is validated by our server and refunded by hand
+
+A Player may pay a Booking online (SSLCommerz sandbox) or at the Turf. Three decisions shape it.
+
+**Only our server decides a payment is real.** The gateway's success redirect and its IPN are only triggers. On either, the server asks the gateway's Validation API about the `val_id` and requires that the transaction id, the amount (to the paisa) and the currency (`BDT`) match the Booking, and that the gateway's risk level isn't 1. Nothing a browser sends is believed. Confirming is idempotent: the redirect and the IPN can both arrive, in any order, and only the first changes anything (a conditional update on `paymentStatus: 'unpaid'`).
+
+**A Pay-now Booking holds its Slots for 10 minutes while Pending.** It is created `pending` with its Slots, so no one else can book those hours (ADR-0004's unique index does the work). Paid in time: `confirmed` and `paid`. Failed, cancelled, or the hold runs out: the Booking becomes `cancelled` (by `system`) and its Slots are deleted. Expired holds are freed lazily before every read that depends on Slots, by a one-minute timer in the API process, and by the scheduled reminders job, which also wakes the sleeping free-tier server. Pending counts nowhere else: not Played, Totals, Reminders, or confirmation emails. A payment that arrives after the hold, or for a Booking the Player already dropped, is never confirmed: it becomes **Refund due** and the Player is emailed.
+
+**Refunds are done by hand.** SSLCommerz's refund API needs a whitelisted server IP, which Render's free tier doesn't have. A paid Booking that is cancelled (by the Player before the cutoff, an owner or an Admin) becomes Refund due for the full amount. An Admin pays it back in the SSLCommerz merchant panel, then marks it refunded in the dashboard; owners can see payment status but not mark refunds. No owner payouts.
+
+The gateway sits behind one small module (`server/src/gateway.js`), like the email sender, with a fake gateway for local development (`PAYMENT_GATEWAY=fake`, never in production). Credentials live only in server environment variables. Going live means swapping the store id and password and setting the live flag.

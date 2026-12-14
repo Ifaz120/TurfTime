@@ -1,4 +1,4 @@
-import { canAdminCancel, canPlayerCancel, CANCELLATION_CUTOFF_HOURS, ROLES } from '@turftime/shared'
+import { canAdminCancel, PAYMENT_STATES, canPlayerCancel, CANCELLATION_CUTOFF_HOURS, ROLES } from '@turftime/shared'
 import mongoose from 'mongoose'
 import { conflict, forbidden, notFound } from './errors.js'
 
@@ -38,12 +38,23 @@ export async function cancelBooking({ models: { Booking, Slot }, now, hub }, { i
       throw conflict('ALREADY_CANCELLED', 'This booking is already cancelled.')
     }
     const at = now()
-    RULES[by](booking, at)
+    // Awaiting payment: nothing was confirmed or paid, so a Player may drop it at any time.
+    // Staff can't cancel it; it frees itself when the hold runs out.
+    if (booking.status === 'pending') {
+      if (by !== ROLES.player) {
+        throw conflict('AWAITING_PAYMENT', 'This booking is awaiting payment. It frees its hours by itself if it is not paid.')
+      }
+    } else {
+      RULES[by](booking, at)
+    }
 
     booking.status = 'cancelled'
     booking.cancelledBy = by
     booking.cancelledAt = at
     if (reason) booking.cancellationReason = reason
+    booking.holdExpiresAt = undefined
+    // A paid Booking's money is with the gateway: a refund is now due (ADR-0007)
+    if (booking.paymentStatus === PAYMENT_STATES.paid) booking.paymentStatus = PAYMENT_STATES.refundDue
     await booking.save({ session })
     await Slot.deleteMany({ bookingId: booking._id }, { session })
     return booking

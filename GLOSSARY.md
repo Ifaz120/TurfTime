@@ -60,7 +60,7 @@ _Avoid_: Past booking, completed booking, finished match
 
 **Cancellation**:
 Withdrawing a Booking before its Start, by its Player, a Turf owner or an Admin, which frees its Slots. The Booking is kept as history, never deleted.
-_Avoid_: Delete, refund, revocation
+_Avoid_: Delete, revocation
 
 **Cancellation reason**:
 The explanation an Admin or Turf owner must give when cancelling a Player's Booking, shown to that Player.
@@ -69,6 +69,18 @@ _Avoid_: Note, comment
 **Cancellation cutoff**:
 The point 6 hours before a Booking's Start, after which its Player can no longer cancel it. Admins and Turf owners are not bound by it.
 _Avoid_: Deadline, lock time
+
+**Pending Booking**:
+A Pay now Booking that holds its Slots for 10 minutes while the Player pays. It isn't confirmed: it counts nowhere (not Played, not in Totals, no Reminder or confirmation email). If paid in time it becomes a Booking; if payment fails, is cancelled or runs out of time, it is released.
+_Avoid_: Draft booking, unpaid booking, reserved
+
+**Paid online**:
+A Booking whose full price the gateway has confirmed to our server. Its Player owes nothing at the Turf.
+_Avoid_: Prepaid, deposit
+
+**Refund due**:
+A Paid online Booking that was cancelled, or a payment that arrived too late to be confirmed. The full amount is owed back and is paid by hand, then marked refunded by an Admin.
+_Avoid_: Chargeback, pending refund
 
 ### Blocks
 
@@ -83,8 +95,11 @@ _Avoid_: Closed, disabled
 ### Dashboard
 
 **Expected revenue**:
-The total price of Bookings that were not cancelled. Payment happens at the Turf, so this is never cash collected.
+The total price of confirmed Bookings. Whatever isn't Paid online is paid at the Turf, so this is never all cash collected.
 _Avoid_: Revenue, earnings, income, sales
+
+**Paid online (total)**:
+The part of Expected revenue already collected through the gateway.
 
 **Occupancy**:
 Booked hours as a share of open hours for a Turf over a period. Blocked Slots don't count as open hours.

@@ -223,8 +223,13 @@ like the clashing `hours` of `SLOTS_TAKEN`.
 | `GET /api/turfs/:turfId` | anyone | One Turf, or 404 |
 | `GET /api/turfs/:turfId/availability?date=YYYY-MM-DD` | anyone | `bookedHours` and `unavailableHours` (Blocked) for that date; no Player data, Block reasons or ids. 400 outside the 7-day window |
 | `GET /api/turfs/:turfId/availability/stream?date=YYYY-MM-DD` | anyone | Server-Sent Events: an `availability` event whenever a Booking, Cancellation or Block changes those hours |
-| `POST /api/bookings` | signed in | Books 1–3 hours. The server sets the price. 400 with field messages, or 409 `SLOT_TAKEN` (the message says whether someone booked it or it's unavailable) |
+| `POST /api/bookings` | signed in | Books 1–3 hours. The server sets the price. `payment: "online"` makes a Pending Booking and returns `paymentUrl` (503 `PAYMENTS_UNAVAILABLE` if off). 400 with field messages, or 409 `SLOT_TAKEN` (the message says whether someone booked it or it's unavailable) |
 | `GET /api/bookings/mine` | signed in | Your own Bookings |
+| `GET /api/bookings/:id` | signed in | One of your own Bookings (the payment result page uses it) |
+| `GET /api/payments/config` | public | `{ online }`: whether Pay now is on |
+| `POST /api/payments/success`, `/fail`, `/cancel`, `/ipn` | the gateway | Form posts from SSLCommerz. Only triggers: the server validates the payment itself (ADR-0007) |
+| `GET /api/admin/bookings/refunds` | Admin | Bookings whose online payment must be refunded by hand |
+| `POST /api/admin/bookings/:id/refunded` | Admin | Marks a Refund due as paid back |
 | `POST /api/bookings/:id/cancel` | signed in | Cancels before the cutoff. 403 `CANCELLATION_CLOSED` from 6 hours before Start, 409 `ALREADY_CANCELLED`, 404 for anyone else's Booking |
 | `GET /api/me` | signed in | Your uid, email, name and role (`player` or `admin`) |
 | `GET /api/admin/bookings?date=YYYY-MM-DD&turfId=` | Admin | Every Booking on a date (past dates too), cancelled ones included, with contact details, sorted by Turf id then start hour. `turfId` is optional. 400 `INVALID_DATE` |

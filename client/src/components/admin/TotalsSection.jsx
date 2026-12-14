@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuthedApi } from '@/lib/useApi'
 
-const COLUMNS = ['Turf', 'Bookings', 'Booked hours', 'Blocked hours', 'Open hours', 'Expected revenue', 'Occupancy']
+const COLUMNS = ['Turf', 'Bookings', 'Booked hours', 'Blocked hours', 'Open hours', 'Expected revenue', 'Paid online', 'Occupancy']
 
 function formatOccupancy(occupancy) {
   return occupancy === null ? '–' : `${Math.round(occupancy * 100)}%`
@@ -25,6 +25,7 @@ function Figures({ row }) {
       <td className={cell}>{row.blockedHours}</td>
       <td className={cell}>{row.openHours}</td>
       <td className={cell}>{formatTaka(row.expectedRevenue)}</td>
+      <td className={cell}>{formatTaka(row.paidOnline)}</td>
       <td className={cell}>{formatOccupancy(row.occupancy)}</td>
     </>
   )
@@ -62,8 +63,8 @@ export default function TotalsSection() {
       </div>
       {problem ? <ErrorMessage>{problem}</ErrorMessage> : <TotalsTable from={from} to={to} />}
       <p className="text-xs text-muted-foreground">
-        Expected revenue is the price of Bookings that weren&apos;t cancelled. Players pay at the Turf, so it isn&apos;t
-        cash collected. Occupancy is booked hours out of open hours; Blocked hours aren&apos;t open.
+        Expected revenue is the price of confirmed Bookings. Paid online is the part of it already collected through the
+        gateway; the rest is paid at the Turf, so it isn&apos;t cash collected. A cancelled Booking is never counted, whether or not its refund has been paid. Occupancy is booked hours out of open hours; Blocked hours aren&apos;t open.
       </p>
     </section>
   )

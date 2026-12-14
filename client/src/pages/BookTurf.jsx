@@ -4,6 +4,7 @@ import {
   isPastSlot,
   MAX_BOOKING_HOURS,
   MIN_BOOKING_HOURS,
+  PAYMENT_METHODS,
   SLOT_HOURS,
   validateBookingDetails,
 } from '@turftime/shared'
@@ -16,6 +17,7 @@ import ConfirmationDialog from '@/components/ConfirmationDialog'
 import ErrorMessage from '@/components/ErrorMessage'
 import LoadingScreen from '@/components/LoadingScreen'
 import PageWrapper from '@/components/PageWrapper'
+import PaymentChoice from '@/components/PaymentChoice'
 import RatingSummary from '@/components/RatingSummary'
 import PriceSummary from '@/components/PriceSummary'
 import ReviewsSection from '@/components/ReviewsSection'
@@ -35,6 +37,7 @@ import { useMe } from '@/lib/useMe'
 import { useAvailability } from '@/lib/useAvailability'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { useNow } from '@/lib/useNow'
+import { usePaymentsOn } from '@/lib/usePaymentsOn'
 import { useSignInAgain } from '@/lib/useSignInAgain'
 import { cn } from '@/lib/utils'
 
@@ -87,6 +90,8 @@ function BookingScreen({ turf }) {
   const days = getNext7Days(now)
   const [searchParams] = useSearchParams()
   const { me } = useMe()
+  const paymentsOn = usePaymentsOn()
+  const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS.venue)
 
   // A link from search or a teammate: used until the person picks something themselves
   const [preselection, setPreselection] = useState(() => readPreselection(searchParams, days))
@@ -177,7 +182,8 @@ function BookingScreen({ turf }) {
     setSubmitting(true)
     try {
       // No price is sent: the server works it out from the Turf's rates
-      const { booking } = await apiFetch('/api/bookings', {
+      const payOnline = paymentsOn && paymentMethod === PAYMENT_METHODS.online
+      const { booking, paymentUrl } = await apiFetch('/api/bookings', {
         method: 'POST',
         token: await getIdToken(),
         body: {
@@ -190,8 +196,17 @@ function BookingScreen({ turf }) {
           phone: formValues.phone.trim(),
           teamName: formValues.teamName.trim(),
           players: Number(formValues.players),
+          payment: payOnline ? PAYMENT_METHODS.online : PAYMENT_METHODS.venue,
         },
       })
+
+      // Pay now: the hours are held; the gateway's page takes the payment and sends the Player
+      // back to /payment/result, which shows whether it worked
+      if (paymentUrl) {
+        if (savePhone && !profilePhone) await saveNumberToProfile(formValues.phone.trim())
+        window.location.assign(paymentUrl)
+        return
+      }
 
       setConfirmedBooking(booking)
       clearStart()
@@ -375,6 +390,7 @@ function BookingScreen({ turf }) {
               savePhone={savePhone}
               onSavePhoneChange={setSavePhone}
             />
+            {paymentsOn && <PaymentChoice value={paymentMethod} onChange={setPaymentMethod} />}
             <Button
               type="submit"
               size="lg"
@@ -382,7 +398,13 @@ function BookingScreen({ turf }) {
               disabled={submitting || loading || loadFailed || Boolean(rangeProblem)}
             >
               {submitting && <Loader2 className="animate-spin" />}
-              {submitting ? 'Confirming…' : 'Confirm Booking'}
+              {submitting
+                ? paymentsOn && paymentMethod === PAYMENT_METHODS.online
+                  ? 'Taking you to payment…'
+                  : 'Confirming…'
+                : paymentsOn && paymentMethod === PAYMENT_METHODS.online
+                  ? 'Continue to payment'
+                  : 'Confirm Booking'}
             </Button>
           </section>
         ) : authLoading ? (

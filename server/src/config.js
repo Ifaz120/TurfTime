@@ -26,6 +26,15 @@ export function readConfig(env = process.env) {
             fromName: env.EMAIL_FROM_NAME || 'TurfTime',
           }
         : null,
+    // Online payment (ADR-0007). Real SSLCommerz sandbox credentials turn it on; PAYMENT_GATEWAY=fake
+    // is a development stand-in with no money. With neither, Pay now is off.
+    payments:
+      env.SSLCOMMERZ_STORE_ID && env.SSLCOMMERZ_STORE_PASSWORD
+        ? { storeId: env.SSLCOMMERZ_STORE_ID, storePassword: env.SSLCOMMERZ_STORE_PASSWORD }
+        : null,
+    fakePayments: env.PAYMENT_GATEWAY === 'fake',
+    // Where the gateway posts back to: this API's own public address
+    apiPublicUrl: (env.API_PUBLIC_URL || `http://localhost:${Number(env.PORT) || 4000}`).trim().replace(/\/+$/, ''),
     // Authorises the reminders job; without it the job is switched off
     jobsSecret: env.JOBS_SECRET || '',
     corsOrigins: (env.CLIENT_ORIGIN ?? 'http://localhost:5173')

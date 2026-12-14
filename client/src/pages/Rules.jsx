@@ -17,7 +17,8 @@ const cancellationPolicy = [
   `Cancel from My Bookings up to ${CANCELLATION_CUTOFF_HOURS} hours before your booking starts. Each booking shows until when.`,
   `Inside those ${CANCELLATION_CUTOFF_HOURS} hours, or once a booking has started, it can't be cancelled.`,
   'A cancelled slot opens for other players straight away.',
-  'Payment is made at the turf, so there is nothing to refund online.',
+  'Pay at the turf bookings have nothing to refund. If you paid online and cancel, a full refund is due to you; we pay it back by hand, so allow a few days.',
+  'Pay now holds your hours for 10 minutes while you pay. If the payment fails, is cancelled or runs out of time, the hours open again.',
   'All times are Chattogram time.',
 ]
 

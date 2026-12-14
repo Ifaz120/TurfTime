@@ -15,7 +15,7 @@ function isSecret(given, secret) {
 
 // Called on a schedule (a GitHub Actions workflow, which also wakes the sleeping free-tier server).
 // Not for browsers: it is authorised by a Bearer secret, not a Firebase sign-in.
-export function jobsRouter({ models, now, emailSender, jobsSecret }) {
+export function jobsRouter({ models, now, emailSender, jobsSecret, releaseHolds }) {
   const { Booking } = models
   const router = Router()
 
@@ -30,13 +30,15 @@ export function jobsRouter({ models, now, emailSender, jobsSecret }) {
   // Emails a Reminder for each Booking that starts within the next 2 hours, is not cancelled,
   // has none sent yet, and was made more than 2 hours before Start (it just got a confirmation).
   router.post('/send-reminders', async (_req, res) => {
+    // The same scheduled call also frees any Pay-now holds that ran out
+    const released = await releaseHolds()
     const currentTime = now()
     const leadMs = REMINDER_LEAD_HOURS * HOUR_MS
     const windowEnd = new Date(currentTime.getTime() + leadMs)
     // A Start in the next 2 hours is today or, near midnight, tomorrow in Chattogram
     const today = getChattogramToday(currentTime)
     const candidates = await Booking.find({
-      status: { $ne: 'cancelled' },
+      status: 'confirmed',
       reminderSentAt: { $exists: false },
       date: { $in: [today, addDays(today, 1)] },
     })
@@ -57,7 +59,7 @@ export function jobsRouter({ models, now, emailSender, jobsSecret }) {
       if (claim.modifiedCount !== 1) continue
       if (await sendBookingEmail({ models, emailSender }, EMAIL_KINDS.reminder, booking)) sent += 1
     }
-    res.json({ sent })
+    res.json({ sent, released })
   })
 
   return router

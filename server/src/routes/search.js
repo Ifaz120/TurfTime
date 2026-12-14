@@ -10,7 +10,7 @@ function readInteger(value) {
 
 // "When do you want to play?": which Turfs are Open at a date, start hour and length.
 // Public. The response holds Turfs and hours only: no Booking, Block, reason or user data.
-export function searchRouter({ models: { Turf, Slot, Review }, now }) {
+export function searchRouter({ models: { Turf, Slot, Review }, now, releaseHolds }) {
   const router = Router()
 
   router.get('/', async (req, res) => {
@@ -25,6 +25,7 @@ export function searchRouter({ models: { Turf, Slot, Review }, now }) {
       throw badRequest('INVALID_SEARCH', `Pick ${SPORTS.join(' or ')}.`)
     }
 
+    await releaseHolds()
     const turfs = await Turf.find(sport ? { active: true, sports: sport } : { active: true }).sort({ name: 1 })
     // Booked and Blocked hours alike are not Open; one query covers every Turf
     const slots = await Slot.find({ date, turfId: { $in: turfs.map((turf) => turf._id) } }, { turfId: 1, hour: 1 })

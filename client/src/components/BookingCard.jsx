@@ -3,6 +3,7 @@
 import { CalendarDays, Clock, Lock, Star, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
+import PaymentBadge from '@/components/PaymentBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -14,6 +15,7 @@ import {
   formatTimeRange,
   getBookingStart,
   getCancellationCutoff,
+  PAYMENT_STATES,
   ROLES,
 } from '@turftime/shared'
 
@@ -31,14 +33,23 @@ function getCancelNote(booking, now) {
 // Who cancelled a cancelled Booking; an Admin or Turf owner always gives the Player a reason.
 // Before Admin Cancellations existed only Players could cancel, so no cancelledBy means them.
 function describeCancellation(booking) {
-  if (booking.cancelledBy === ROLES.admin) return `Cancelled by TurfTime: ${booking.cancellationReason}`
-  if (booking.cancelledBy === ROLES.owner) return `Cancelled by ${booking.turfName}: ${booking.cancellationReason}`
-  return 'Cancelled by you'
+  let text = 'Cancelled by you'
+  if (booking.cancelledBy === ROLES.admin) text = `Cancelled by TurfTime: ${booking.cancellationReason}`
+  else if (booking.cancelledBy === ROLES.owner) text = `Cancelled by ${booking.turfName}: ${booking.cancellationReason}`
+  else if (booking.cancelledBy === 'system') text = `Not booked: ${booking.cancellationReason}`
+  if (booking.paymentStatus === PAYMENT_STATES.refundDue) {
+    text += ` You paid ${formatTaka(booking.paidAmount ?? booking.totalPrice)} online, so a full refund is due to you. We refund by hand, so please allow a few days.`
+  } else if (booking.paymentStatus === PAYMENT_STATES.refunded) {
+    text += ' Your online payment has been refunded.'
+  }
+  return text
 }
 
 export default function BookingCard({ booking, now, onCancel, reviewable }) {
   const isCancelled = booking.status === 'cancelled'
-  const canCancel = canPlayerCancel(booking, now)
+  const isPending = booking.status === 'pending'
+  // An unpaid Booking can always be dropped: nothing was confirmed or paid
+  const canCancel = isPending || canPlayerCancel(booking, now)
 
   return (
     <Card className="rounded-3xl text-base shadow-sm [--card-spacing:--spacing(5)]">
@@ -50,9 +61,12 @@ export default function BookingCard({ booking, now, onCancel, reviewable }) {
               {booking.sport} for {booking.teamName}
             </p>
           </div>
-          <Badge variant={isCancelled ? 'destructive' : 'secondary'}>
-            {isCancelled ? 'Cancelled' : 'Confirmed'}
-          </Badge>
+          <div className="flex flex-col items-end gap-1">
+            <Badge variant={isCancelled ? 'destructive' : 'secondary'}>
+              {isCancelled ? 'Cancelled' : isPending ? 'Not confirmed' : 'Confirmed'}
+            </Badge>
+            <PaymentBadge booking={booking} />
+          </div>
         </div>
 
         {isCancelled && (
@@ -109,7 +123,9 @@ export default function BookingCard({ booking, now, onCancel, reviewable }) {
             className="flex items-center gap-1.5 text-xs text-muted-foreground"
           >
             {!canCancel && <Lock className="size-3.5" aria-hidden="true" />}
-            {getCancelNote(booking, now)}
+            {isPending
+              ? `Hours held until ${formatChattogramDateTime(new Date(booking.holdExpiresAt))} while payment completes`
+              : getCancelNote(booking, now)}
           </p>
         )}
       </CardContent>

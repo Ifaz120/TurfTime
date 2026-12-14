@@ -4,7 +4,7 @@ import { badRequest } from '../errors.js'
 import { scopeFilter } from '../scope.js'
 
 // The figures each Turf row has, which the total row adds up
-const FIGURES = ['bookings', 'bookedHours', 'expectedRevenue', 'blockedHours', 'openHours']
+const FIGURES = ['bookings', 'bookedHours', 'expectedRevenue', 'paidOnline', 'blockedHours', 'openHours']
 
 // Booked hours as a share of open hours; none when Blocks took every hour off sale
 function occupancy({ bookedHours, openHours }) {
@@ -34,7 +34,13 @@ export function adminStatsRouter({ models }) {
       sumByTurf(
         Booking,
         { ...inRange, status: 'confirmed' },
-        { bookings: { $sum: 1 }, bookedHours: { $sum: '$hours' }, expectedRevenue: { $sum: '$totalPrice' } },
+        {
+          bookings: { $sum: 1 },
+          bookedHours: { $sum: '$hours' },
+          expectedRevenue: { $sum: '$totalPrice' },
+          // What was already collected through the gateway (ADR-0007); Pay at Turf stays expected
+          paidOnline: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$totalPrice', 0] } },
+        },
       ),
       sumByTurf(Block, inRange, { blockedHours: { $sum: '$hours' } }),
     ])
@@ -48,10 +54,10 @@ export function adminStatsRouter({ models }) {
     // Every listed Turf counts as open every day of the range, as the spec's formula has it
     const days = countDays(from, to)
     const rows = turfs.map((turf) => {
-      const { bookings = 0, bookedHours = 0, expectedRevenue = 0 } = booked.get(turf.id) ?? {}
+      const { bookings = 0, bookedHours = 0, expectedRevenue = 0, paidOnline = 0 } = booked.get(turf.id) ?? {}
       const { blockedHours = 0 } = blocked.get(turf.id) ?? {}
       const openHours = days * OPEN_HOURS_PER_DAY - blockedHours
-      const figures = { bookings, bookedHours, expectedRevenue, blockedHours, openHours }
+      const figures = { bookings, bookedHours, expectedRevenue, paidOnline, blockedHours, openHours }
       return { turfId: turf.id, name: turf.name, active: turf.active, ...figures, occupancy: occupancy(figures) }
     })
 

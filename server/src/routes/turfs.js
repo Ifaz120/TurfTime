@@ -5,7 +5,7 @@ import { streamAvailability } from '../live.js'
 import { SLOT_KINDS } from '../models.js'
 import { withRatings } from '../ratings.js'
 
-export function turfsRouter({ models: { Turf, Slot, Review }, now, hub }) {
+export function turfsRouter({ models: { Turf, Slot, Review }, now, hub, releaseHolds }) {
   const router = Router()
 
   router.get('/', async (_req, res) => {
@@ -39,6 +39,7 @@ export function turfsRouter({ models: { Turf, Slot, Review }, now, hub }) {
   // leaves this endpoint
   router.get('/:turfId/availability', async (req, res) => {
     const { turfId, date } = await readAvailabilityQuery(req)
+    await releaseHolds()
     const slots = await Slot.find({ turfId, date }, { hour: 1, kind: 1 }).sort({ hour: 1 })
     const hoursOf = (kind) => slots.filter((slot) => slot.kind === kind).map((slot) => slot.hour)
     res.json({ turfId, date, bookedHours: hoursOf(SLOT_KINDS.booking), unavailableHours: hoursOf(SLOT_KINDS.block) })

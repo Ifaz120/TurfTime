@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { getCancellationCutoff, ROLE_NAMES, ROLES, SPORTS } from '@turftime/shared'
+import { getCancellationCutoff, PAYMENT_METHODS, PAYMENT_STATES, ROLE_NAMES, ROLES, SPORTS } from '@turftime/shared'
 
 // Sends `id` instead of Mongo's `_id` and `__v`, and leaves out the `hidden` fields
 function toClientJSON(schema, hidden = []) {
@@ -49,11 +49,28 @@ const bookingSchema = new mongoose.Schema(
     players: { type: Number, required: true },
     userId: { type: String, required: true, index: true },
     userEmail: { type: String, default: '' },
-    status: { type: String, enum: ['confirmed', 'cancelled'], default: 'confirmed' },
-    cancelledBy: { type: String, enum: [ROLES.player, ROLES.owner, ROLES.admin] },
+    // 'pending' is a Pay-now Booking holding its Slots until paid or its hold runs out (ADR-0007)
+    status: { type: String, enum: ['pending', 'confirmed', 'cancelled'], default: 'confirmed' },
+    // 'system' is a Pending Booking released because payment failed, was cancelled or timed out
+    cancelledBy: { type: String, enum: [ROLES.player, ROLES.owner, ROLES.admin, 'system'] },
     cancelledAt: { type: Date },
     // Set only when an Admin or Turf owner cancels; shown to the Player
     cancellationReason: { type: String },
+    paymentMethod: { type: String, enum: Object.values(PAYMENT_METHODS), default: PAYMENT_METHODS.venue },
+    paymentStatus: { type: String, enum: Object.values(PAYMENT_STATES), default: PAYMENT_STATES.unpaid },
+    // Pending only: when the held Slots are released if still unpaid
+    holdExpiresAt: { type: Date },
+    // The gateway's id for this payment attempt; random, so the callbacks can't be guessed
+    tranId: { type: String },
+    // Set from the gateway's validated reply, never from a redirect
+    valId: { type: String },
+    bankTranId: { type: String },
+    paidAmount: { type: Number },
+    paidAt: { type: Date },
+    // Why a payment is Refund due, when it isn't just a cancellation
+    refundNote: { type: String },
+    refundedAt: { type: Date },
+    refundedBy: { type: String }, // the Admin's uid
     // Set just before the Reminder email is sent, so each Booking gets at most one
     reminderSentAt: { type: Date },
   },
@@ -61,10 +78,18 @@ const bookingSchema = new mongoose.Schema(
 )
 // For the Admin's day schedule and totals, which look Bookings up by date
 bookingSchema.index({ date: 1, turfId: 1 })
+// Gateway callbacks find a Booking by its payment attempt
+bookingSchema.index({ tranId: 1 }, { unique: true, partialFilterExpression: { tranId: { $type: 'string' } } })
+// The hold sweeper looks for expired Pending Bookings
+bookingSchema.index({ status: 1, holdExpiresAt: 1 })
 bookingSchema.set('toJSON', {
   versionKey: false,
   transform(_doc, ret) {
     const { _id, ...rest } = ret
+    // The gateway's ids stay on the server: clients only need the payment state
+    delete rest.tranId
+    delete rest.valId
+    delete rest.bankTranId
     return { id: String(_id), ...rest, cancellationCutoff: getCancellationCutoff(ret) }
   },
 })
